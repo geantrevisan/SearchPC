@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Results.ItemsSource = _list;
+        Results.SizeChanged += (_, _) => FitPathColumn();
         BuildFilterChips();
 
         MatchCaseToggle.IsChecked = Settings.MatchCase;
@@ -87,7 +88,20 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ janela / tema
 
-    private void Window_SourceInitialized(object? sender, EventArgs e) => ApplyWindowTheme();
+    private void Window_SourceInitialized(object? sender, EventArgs e)
+    {
+        WindowEffects.HideNativeCaptionButtons(this);
+        ApplyWindowTheme();
+    }
+
+    /// <summary>A coluna "Caminho" ocupa a largura que sobrar.</summary>
+    private void FitPathColumn()
+    {
+        if (Results.View is not GridView gv || gv.Columns.Count < 2) return;
+        double others = gv.Columns.Where((c, i) => i != 1).Sum(c => double.IsNaN(c.Width) ? c.ActualWidth : c.Width);
+        double w = Results.ActualWidth - others - 36;
+        if (w > 160) gv.Columns[1].Width = w;
+    }
 
     private void ApplyWindowTheme()
     {

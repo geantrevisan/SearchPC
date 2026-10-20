@@ -487,3 +487,8 @@ dist/
 # binários de terceiros usados só como referência (não redistribuir)
 Everything-*/
 *.tar.gz
+
+# saídas dos scripts
+build.log
+installer.log
+publish/

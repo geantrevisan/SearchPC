@@ -4,3 +4,8 @@
 *.csproj text eol=crlf
 *.sln text eol=crlf
 *.ico binary
+*.cmd text eol=crlf
+*.iss text eol=crlf
+*.png binary
+*.gif binary
+*.mp4 binary

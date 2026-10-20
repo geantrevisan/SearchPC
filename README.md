@@ -1,29 +1,51 @@
 # SearchPC
 
-[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/) ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4) [![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/) ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4) [![Release](https://img.shields.io/github/v/release/geantrevisan/SearchPC)](https://github.com/geantrevisan/SearchPC/releases/latest) [![Build](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml/badge.svg)](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
 Pesquisa instantânea de arquivos para Windows em **.NET 8 / WPF**, inspirada no
-**Everything** (voidtools) e no **Spotlight** do macOS.
+**Everything** (voidtools) e no **Spotlight** do macOS. Código escrito do zero, sem usar código de nenhum dos dois.
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Demonstração do SearchPC: pesquisa enquanto digita, filtros, ordenação, sintaxe avançada, Spotlight com Alt+Espaço, calculadora e configurações" width="900">
+</p>
+
+<p align="center"><a href="docs/demo.mp4">▶ Ver o vídeo em MP4</a> · gravado com o SearchPC rodando de verdade, com 1,7 milhão de arquivos indexados</p>
+
+## Capturas de tela
+
+| Janela principal (estilo Everything) | Pesquisa rápida (estilo Spotlight) |
+|---|---|
+| ![Resultados da pesquisa por "photoshop"](docs/main.png) | ![Spotlight com melhor resultado e pré-visualização](docs/spotlight.png) |
+| **Calculadora no Spotlight** | **Configurações** |
+| ![Calculadora: 15% de 300 = 45](docs/calculator.png) | ![Página de configurações do Spotlight](docs/settings.png) |
+
+## Download
+
+Baixe a versão mais recente em **[Releases](https://github.com/geantrevisan/SearchPC/releases/latest)**:
+
+| Arquivo | Para quem |
+|---|---|
+| `SearchPC-Setup-<versão>.exe` | Instalador (recomendado): Menu Iniciar, atalho "SearchPC (administrador)" para o modo NTFS instantâneo, opção de iniciar com o Windows e desinstalador. Não precisa de administrador para instalar. |
+| `SearchPC-<versão>-win-x64-portable.zip` | Versão portátil: descompacte e execute `SearchPC.exe`. |
+
+Não é preciso instalar o .NET: o executável já inclui tudo. Requer Windows 10 (1809+) ou Windows 11, 64 bits.
+O SearchPC **se atualiza sozinho**: uma vez por dia confere as releases do GitHub, mostra as novidades e só instala com a sua confirmação (o download é conferido pelo `SHA256SUMS.txt`).
+
+> Na primeira execução o Windows SmartScreen pode avisar "editor desconhecido", porque o executável não tem assinatura digital. Clique em **Mais informações → Executar assim mesmo**.
+
+## Recursos
 
 - **Visual moderno (Fluent / Windows 11)** — barra de título própria com **Mica**, tema claro/escuro
-  (ou seguindo o Windows), cor de destaque configurável, cantos arredondados, navegação lateral,
-  chips de filtro, opções de pesquisa dentro da caixa (Aa · ab · á · caminho · .*), estados vazios.
-- **Janela principal (estilo Everything)** — lista virtual com milhões de itens, colunas
-  Nome / Caminho / Tamanho / Tipo / Modificado, ordenação por coluna, favoritos, arrastar para o
-  Explorer, exportar CSV, resultados que se atualizam sozinhos.
-- **Pesquisa rápida (estilo Spotlight do macOS)** — `Alt+Espaço` em qualquer lugar: barra flutuante
-  com **vidro acrílico**, "Melhor resultado" + grupos por tipo, ícone do item ao lado do campo,
-  pré-visualização (miniatura, tipo, tamanho, datas), **calculadora** (`15% de 300`, `sqrt(81)`),
-  **pesquisa na web**, **recentes**, **aprendizado com o uso**, `Ctrl+1…9` para abrir direto e animação.
-- **Configurações** (página "Ajustes", estilo app Configurações do Windows 11), tudo salvo na hora:
-  - Spotlight: ativar, atalho (gravador de teclas), posição (topo/centro), tamanho, efeito de fundo
-    (acrílico/Mica/sólido), painel de pré-visualização, nº de resultados, animações,
-    categorias exibidas, priorizar apps, ocultar pastas de sistema, arquivos ocultos,
-    calculadora, web (Google/Bing/DuckDuckGo), recentes, aprender com o uso.
-  - Aparência: tema, cor de destaque, efeito da janela, linhas compactas.
-  - Indexação: modo (NTFS/varredura), unidades, removíveis, pastas excluídas, reindexar.
-  - Geral: iniciar com o Windows, iniciar na bandeja, atalho da janela principal.
-- **Bandeja do sistema**, instância única.
+  (ou seguindo o Windows), cor de destaque configurável, navegação lateral, chips de filtro e
+  opções de pesquisa dentro da caixa (Aa · ab · á · caminho · .*).
+- **Janela principal (estilo Everything)** — lista virtual com milhões de itens, ordenação por coluna,
+  favoritos, arrastar para o Explorer, exportar CSV e resultados que se atualizam sozinhos.
+- **Pesquisa rápida (estilo Spotlight)** — `Alt+Espaço` em qualquer lugar: barra com **vidro acrílico**,
+  "Melhor resultado" + grupos por tipo, pré-visualização, **calculadora**, **pesquisa na web**, **recentes**,
+  **aprendizado com o uso** e `Ctrl+1…9` para abrir direto.
+- **Configurações** (estilo app Configurações do Windows 11), tudo salvo na hora: atalho, posição, tamanho,
+  efeito de fundo, categorias, recursos inteligentes, aparência, unidades, pastas excluídas e inicialização.
+- **Atualização automática** e tela de **Novidades** (o `CHANGELOG.md` vai embutido no app).
 
 ## Como funciona (o mesmo truque do Everything)
 
@@ -77,19 +99,29 @@ Tudo fica salvo em `%LOCALAPPDATA%\SearchPC\settings.json`.
 
 ## Compilar e executar
 
-Requer o **.NET 8 SDK** (Windows 10/11).
+Requer o **.NET 8 SDK** (ou Visual Studio 2022 17.8+ com ".NET desktop development").
 
 ```powershell
-dotnet build SearchPC.sln -c Release
-dotnet run --project src\SearchPC.App -c Release
-dotnet test                                   # testes do núcleo (rodam até no Linux)
-
-# executável único
-dotnet publish src\SearchPC.App -c Release -r win-x64 --self-contained false -o dist
+build.cmd                                    # compila e abre o SearchPC
+dotnet test                                  # testes do núcleo (rodam até no Linux)
+build-installer.cmd 1.0.0                    # gera dist\SearchPC-Setup-1.0.0.exe, o ZIP portátil e SHA256SUMS.txt
 ```
 
-Para o modo NTFS instantâneo, use **Ferramentas → Reiniciar como administrador** ou troque
-`asInvoker` por `requireAdministrator` em `src/SearchPC.App/app.manifest`.
+O instalador usa o [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
+
+Para o modo NTFS instantâneo, abra pelo atalho **SearchPC (administrador)** ou use
+**Ajustes → Indexação → Reiniciar como administrador**.
+
+## Publicar uma versão
+
+1. Adicione a seção da versão no topo do [CHANGELOG.md](CHANGELOG.md) (vira o texto da release e a tela de Novidades).
+2. Crie e envie a tag:
+   ```powershell
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. O GitHub Actions ([release.yml](.github/workflows/release.yml)) roda os testes, gera o instalador, o ZIP
+   portátil e o `SHA256SUMS.txt` e publica a release. Quem já usa o SearchPC recebe o aviso de atualização.
 
 ## Estrutura
 
@@ -107,6 +139,8 @@ src/SearchPC.Core/          biblioteca (net8.0, sem UI)
   Search/Ranker.cs            relevância estilo Spotlight (filtros, aprendizado)
   Search/Calculator.cs        calculadora do Spotlight
   IndexManager.cs             orquestração (cache → NTFS/varredura → monitores)
+installer/SearchPC.iss       instalador (Inno Setup)
+.github/workflows/          build + testes a cada push · release ao criar uma tag v*.*.*
 src/SearchPC.App/           WPF
   Themes/Controls.xaml        estilos Fluent feitos à mão (sem pacotes externos)
   Services/ThemeManager.cs    paleta claro/escuro + cor de destaque (troca em tempo real)
@@ -114,6 +148,8 @@ src/SearchPC.App/           WPF
   MainWindow                  janela principal (Everything)
   SpotlightWindow             pesquisa rápida (Spotlight)
   Views/SettingsPage          configurações · Views/SyntaxPage  referência da sintaxe
+  Services/UpdateService.cs   atualização automática pelas releases do GitHub (SHA-256 conferido)
+  Views/UpdateWindows.cs      janelas "Nova versão disponível" e "Novidades"
 tests/SearchPC.Tests/       xUnit: sintaxe, ordenação, USN, persistência, varredura, desempenho
 ```
 

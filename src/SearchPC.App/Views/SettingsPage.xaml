@@ -227,6 +227,32 @@
                 <Button Content="Abrir pasta" Click="OpenData_Click" />
             </c:SettingRow>
 
+            <!-- ======================================================= SOBRE -->
+            <TextBlock Text="Sobre e atualizações" Style="{StaticResource SectionText}" />
+            <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,0,0,3">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Image Source="pack://application:,,,/Assets/app.ico" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionText" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock x:Name="InstallKindText" Style="{StaticResource CaptionText}" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Novidades" Margin="0,0,8,0" Click="WhatsNew_Click" />
+                        <Button Content="GitHub" Margin="0,0,8,0" Click="GitHub_Click" />
+                        <Button Content="Verificar atualizações" Style="{StaticResource AccentButton}" Click="CheckUpdates_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <c:SettingRow Icon="&#xE895;" Title="Verificar atualizações automaticamente"
+                          Description="Uma vez por dia o SearchPC consulta as releases do GitHub e avisa pela bandeja. Nada é instalado sem você confirmar.">
+                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding AutoCheckUpdates}" />
+            </c:SettingRow>
+
             <TextBlock x:Name="AboutText" Style="{StaticResource CaptionText}" Margin="2,24,0,0" />
         </StackPanel>
     </ScrollViewer>

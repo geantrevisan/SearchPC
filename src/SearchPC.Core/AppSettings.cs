@@ -60,6 +60,16 @@ public sealed class AppSettings
     public bool Regex { get; set; }
 
     public bool StartMinimized { get; set; }
+
+    // atualizações
+    public bool AutoCheckUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
+    public string? SkippedUpdateVersion { get; set; }
+    /// <summary>Última versão cujas novidades foram mostradas (detecta "acabou de atualizar").</summary>
+    public string? LastSeenVersion { get; set; }
+
+    /// <summary>True quando não existia settings.json ao iniciar (instalação nova).</summary>
+    [JsonIgnore] public static bool IsFirstRun { get; private set; }
     public List<string> Bookmarks { get; set; } = new();
 
     /// <summary>Itens abertos pela pesquisa (caminho → nº de aberturas), usado para "aprender com o uso".</summary>
@@ -86,6 +96,7 @@ public sealed class AppSettings
 
     public static AppSettings Load()
     {
+        IsFirstRun = !File.Exists(SettingsPath);
         try
         {
             if (File.Exists(SettingsPath))

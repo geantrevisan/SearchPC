@@ -89,6 +89,7 @@ public partial class SpotlightWindow : Window
     private void Window_SourceInitialized(object? sender, EventArgs e)
     {
         if (_fallback) return;
+        WindowEffects.HideNativeCaptionButtons(this);
         bool ok = WindowEffects.Apply(this, Opt.Backdrop, ThemeManager.IsDark);
         if (!ok) Card.SetResourceReference(Border.BackgroundProperty, "Brush.SpotSolid");
     }
@@ -294,7 +295,7 @@ public partial class SpotlightWindow : Window
     {
         // atalhos Ctrl+1…9 nos 9 primeiros itens
         int n = 1;
-        double nameWidth = ListColumn.Width.Value - 150;
+        double nameWidth = ListColumn.Width.Value * 0.58;
         foreach (var r in rows)
         {
             r.MaxNameWidth = Math.Max(120, nameWidth);
@@ -322,7 +323,8 @@ public partial class SpotlightWindow : Window
         {
             Kind = SpotlightRowKind.File,
             Hit = h,
-            Name = h.Name,
+            // atalhos aparecem sem ".lnk", como no Menu Iniciar e no Spotlight
+            Name = h.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? h.Name[..^4] : h.Name,
             KindText = "— " + ShortPath(parent),
             Icon = ShellIcons.ForType(h.Name, h.IsDirectory, large: true),
         };

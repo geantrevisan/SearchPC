@@ -13,15 +13,32 @@
     <AssemblyName>SearchPC</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <Product>SearchPC</Product>
+    <Authors>Gean Fioramonte Trevisan</Authors>
+    <Copyright>© 2026 Gean Fioramonte Trevisan</Copyright>
+    <RepositoryUrl>https://github.com/geantrevisan/SearchPC</RepositoryUrl>
     <Description>Pesquisa instantânea de arquivos (estilo Everything + Spotlight)</Description>
+    <!-- WFAC010 é para apps WinForms; aqui só usamos o NotifyIcon e o DPI fica no manifesto. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <!-- permite compilar no Linux/CI -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
+  <!-- Pacote de release: um SearchPC.exe self-contained (não precisa instalar o .NET). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
+    <!-- Notas de versão exibidas no app (Novidades). -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" Link="CHANGELOG.md" />
   </ItemGroup>
 
   <ItemGroup>

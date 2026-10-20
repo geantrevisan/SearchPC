@@ -82,6 +82,7 @@ public static class Ranker
         "\\ProgramData\\Package Cache", "\\AppData\\Local\\Temp", "\\AppData\\Local\\Packages",
         "\\$Recycle.Bin", "\\System Volume Information", "\\node_modules", "\\.git\\", "\\obj\\", "\\bin\\Debug",
         "\\.nuget\\", "\\AppData\\Local\\Microsoft\\", "\\WinSxS",
+        "\\User Data\\", "\\.cache\\", "\\AppData\\Local\\pip\\",
     };
 
     /// <summary>Pastas de sistema/cache que poluem resultados de "pesquisa rápida".</summary>

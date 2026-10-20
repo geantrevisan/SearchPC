@@ -1,0 +1,29 @@
+# Novidades do SearchPC
+
+<!--
+  Este arquivo é a fonte das notas de versão:
+  - vai embutido no app (Configurações › Sobre › Novidades e aviso depois de atualizar);
+  - o workflow de release usa a seção da versão como texto da release no GitHub,
+    que também aparece na janela de atualização automática.
+  Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
+-->
+
+## 1.0.0 — 20/10/2026
+
+### Pesquisa instantânea (estilo Everything)
+- **Leitura direta da MFT do NTFS** quando executado como administrador: milhões de arquivos indexados em segundos, com o **USN Journal** acompanhando criações, exclusões e renomeações em tempo real.
+- **Modo sem administrador**: varredura paralela das pastas + monitoramento, para qualquer unidade (FAT, exFAT, ReFS, rede).
+- **Índice salvo em disco**: o SearchPC abre na hora e, no NTFS, só lê o que mudou desde o último fechamento.
+- **Sintaxe do Everything**: `|` (OU), `!` (NÃO), `< >`, curingas, `ext:`, `size:`, `dm:`/`dc:` (com datas em português, como `dm:hoje` e `dm:10/03/2024`), `parent:`, `inpath:`, `regex:`, macros `audio:` `video:` `pic:` `doc:` `zip:` `exe:` `code:`.
+- A pesquisa **ignora acentos** por padrão: `acao` encontra `ação`.
+
+### Pesquisa rápida (estilo Spotlight)
+- **Alt+Espaço** em qualquer lugar abre uma barra flutuante com vidro acrílico (Windows 11).
+- **Melhor resultado** e grupos por tipo, com pré-visualização (miniatura, tamanho e datas).
+- **Calculadora** (`15% de 300`, `200 + 10%`, `sqrt(81)`), **pesquisa na web**, **recentes** e **aprendizado com o uso**.
+- `Ctrl+1…9` abre direto, `Ctrl+Enter` mostra na pasta, `Tab` leva a pesquisa para a janela principal.
+
+### Visual e configurações
+- Visual **Fluent / Windows 11**: Mica, tema claro/escuro, cor de destaque, navegação lateral e chips de filtro.
+- **Configurações** completas do Spotlight (atalho, posição, tamanho, efeito de fundo, categorias, recursos inteligentes), aparência, indexação e inicialização com o Windows.
+- **Atualização automática** pelas releases do GitHub e esta tela de **Novidades**.

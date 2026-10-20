@@ -58,7 +58,11 @@ public partial class SettingsPage : UserControl
             : "Varredura de pastas + monitoramento. Reinicie como administrador para ler a MFT do NTFS diretamente.";
         AdminButton.Visibility = admin ? Visibility.Collapsed : Visibility.Visible;
         DataFolderRow.Description = AppSettings.DataFolder;
-        AboutText.Text = $"SearchPC 0.2 · {App.Manager.Index.TotalCount:N0} itens indexados · inspirado no Everything (voidtools) e no Spotlight do macOS.";
+        VersionText.Text = $"SearchPC {UpdateService.Format(UpdateService.CurrentVersion)}";
+        InstallKindText.Text = (UpdateService.IsInstalledCopy ? "Instalado" : "Versão portátil") +
+            $"  ·  {App.Manager.Index.TotalCount:N0} itens indexados" +
+            (Settings.LastUpdateCheckUtc is DateTime t ? $"  ·  última verificação {t.ToLocalTime():dd/MM HH:mm}" : "");
+        AboutText.Text = "Projeto independente e de código aberto (MIT), inspirado no Everything (voidtools) e no Spotlight do macOS.";
 
         // os eventos de binding inicial chegam depois; só então liberamos o salvamento
         Dispatcher.BeginInvoke(() => _loading = false, DispatcherPriority.ContextIdle);
@@ -219,6 +223,9 @@ public partial class SettingsPage : UserControl
     }
 
     private void TrySpotlight_Click(object sender, RoutedEventArgs e) => App.Current.ShowSpotlight();
+    private void WhatsNew_Click(object sender, RoutedEventArgs e) => App.Current.ShowWhatsNew();
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) => App.Current.CheckForUpdatesInteractive();
+    private void GitHub_Click(object sender, RoutedEventArgs e) => ShellActions.OpenUrl(UpdateService.RepositoryUrl);
 
     private void ClearHistory_Click(object sender, RoutedEventArgs e)
     {

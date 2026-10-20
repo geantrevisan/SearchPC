@@ -59,6 +59,26 @@ public static class WindowEffects
         }
     }
 
+    /// <summary>
+    /// Com WindowChrome + GlassFrameThickness=-1 o DWM ainda desenha os botões nativos (—, □, ×)
+    /// por baixo dos nossos. Tirar WS_SYSMENU os esconde (minimizar/maximizar continuam funcionando).
+    /// </summary>
+    public static void HideNativeCaptionButtons(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        const int GWL_STYLE = -16;
+        const long WS_SYSMENU = 0x00080000;
+        long style = GetWindowLongPtr(hwnd, GWL_STYLE).ToInt64();
+        SetWindowLongPtr(hwnd, GWL_STYLE, new IntPtr(style & ~WS_SYSMENU));
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
+
     private static void SetTransparentComposition(IntPtr hwnd, bool transparent)
     {
         var src = HwndSource.FromHwnd(hwnd);
