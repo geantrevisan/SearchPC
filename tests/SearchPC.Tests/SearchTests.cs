@@ -192,6 +192,59 @@ public class SearchTests
     }
 
     [Fact]
+    public void Reconcile_AppliesOnlyChangesToSavedIndex()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "spc-rec-" + Guid.NewGuid().ToString("N"));
+        string db = root + ".db";
+        Directory.CreateDirectory(Path.Combine(root, "a", "b"));
+        Directory.CreateDirectory(Path.Combine(root, "velha", "sub"));
+        File.WriteAllText(Path.Combine(root, "a", "b", "arquivo.txt"), "olá");
+        File.WriteAllText(Path.Combine(root, "velha", "sub", "x.txt"), "x");
+        File.WriteAllText(Path.Combine(root, "Leia.md"), "x");
+        File.WriteAllText(Path.Combine(root, "cresce.log"), "1");
+        try
+        {
+            var scanned = DirectoryScanner.Scan(root, null, CancellationToken.None);
+            IndexStore.Save(new[] { scanned }, db);
+
+            // mudanças com o programa "fechado"
+            Directory.Delete(Path.Combine(root, "velha"), true);
+            File.Delete(Path.Combine(root, "a", "b", "arquivo.txt"));
+            Directory.CreateDirectory(Path.Combine(root, "nova", "funda"));
+            File.WriteAllText(Path.Combine(root, "nova", "funda", "novo.txt"), "novo");
+            File.Move(Path.Combine(root, "Leia.md"), Path.Combine(root, "LEIA.md"));
+            File.WriteAllText(Path.Combine(root, "cresce.log"), "12345");
+
+            var vol = Assert.Single(IndexStore.Load(db));
+            int before = vol.Count;
+            int changes = DirectoryScanner.Reconcile(vol, null, CancellationToken.None);
+            Assert.True(changes > 0);
+
+            var idx = new FileIndex();
+            idx.SetVolume(vol);
+            var names = Names(idx, "");
+            Assert.DoesNotContain("arquivo.txt", names);
+            Assert.DoesNotContain("velha", names);
+            Assert.DoesNotContain("x.txt", names);
+            Assert.Contains("novo.txt", names);
+            Assert.Contains("LEIA.md", names);
+            Assert.Equal(5, vol.Size(vol.FindByPath(Path.Combine(root, "cresce.log"))));
+            // raiz + a + b + nova + funda + novo.txt + LEIA.md + cresce.log
+            Assert.Equal(8, vol.LiveCount);
+            // só entradas novas foram acrescentadas (nada foi reindexado do zero)
+            Assert.Equal(before + 3, vol.Count);
+
+            // segunda passada sem mudanças
+            Assert.Equal(0, DirectoryScanner.Reconcile(vol, null, CancellationToken.None));
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch { }
+            try { File.Delete(db); } catch { }
+        }
+    }
+
+    [Fact]
     public void Scanner_AndWatcherApply()
     {
         string root = Path.Combine(Path.GetTempPath(), "spc-scan-" + Guid.NewGuid().ToString("N"));

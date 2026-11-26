@@ -36,6 +36,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- O GC prefere compactar a crescer o heap: o índice ocupa bem menos memória em repouso. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <!-- Notas de versão exibidas no app (Novidades). -->
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" Link="CHANGELOG.md" />

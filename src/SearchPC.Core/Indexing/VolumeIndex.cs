@@ -29,7 +29,7 @@ public sealed class VolumeIndex
     public static readonly char Sep = Path.DirectorySeparatorChar;
     public const int RootSlot = 0;
 
-    internal ulong[] Ids;
+    internal ulong[]? Ids;      // só no modo NTFS (FRN); na varredura o id é o próprio slot
     internal int[] Parents;
     internal string[] Names;
     internal EntryFlags[] Flags;
@@ -43,7 +43,10 @@ public sealed class VolumeIndex
     private int _liveCount;
     private long _version;
     private readonly Dictionary<ulong, int>? _idMap;
-    private Dictionary<ChildKey, int>? _children;
+    // filhos de cada pasta como lista encadeada (8 bytes por entrada, bem menos que um dicionário);
+    // criada sob demanda para localizar caminhos (watcher / reconciliação)
+    private int[]? _firstChild;
+    private int[]? _nextSibling;
 
     public string Root { get; }
     public VolumeMode Mode { get; }
@@ -66,7 +69,7 @@ public sealed class VolumeIndex
         Root = root;
         Mode = mode;
         capacity = Math.Max(capacity, 16);
-        Ids = new ulong[capacity];
+        if (trackIds) Ids = new ulong[capacity];
         Parents = new int[capacity];
         Names = new string[capacity];
         Flags = new EntryFlags[capacity];
@@ -88,7 +91,7 @@ public sealed class VolumeIndex
 
     public string Name(int slot) => Names[slot];
     public int Parent(int slot) => Parents[slot];
-    public ulong Id(int slot) => Ids[slot];
+    public ulong Id(int slot) => Ids != null ? Ids[slot] : (ulong)slot;
     public EntryFlags FlagsOf(int slot) => Flags[slot];
     public bool IsDirectory(int slot) => (Flags[slot] & EntryFlags.Directory) != 0;
     public bool IsDeleted(int slot) => (Flags[slot] & EntryFlags.Deleted) != 0;
@@ -135,9 +138,9 @@ public sealed class VolumeIndex
 
     private void EnsureCapacity(int needed)
     {
-        if (needed <= Ids.Length) return;
-        int n = Math.Max(needed, Ids.Length * 2);
-        Array.Resize(ref Ids, n);
+        if (needed <= Parents.Length) return;
+        int n = Math.Max(needed, Parents.Length * 2);
+        if (Ids != null) Array.Resize(ref Ids, n);
         Array.Resize(ref Parents, n);
         Array.Resize(ref Names, n);
         Array.Resize(ref Flags, n);
@@ -146,13 +149,20 @@ public sealed class VolumeIndex
         Array.Resize(ref Created, n);
         Array.Resize(ref _dirPaths, n);
         if (_pendingParentIds != null) Array.Resize(ref _pendingParentIds, n);
+        if (_firstChild != null)
+        {
+            int old = _firstChild.Length;
+            Array.Resize(ref _firstChild, n);
+            Array.Resize(ref _nextSibling, n);
+            Array.Fill(_firstChild, -1, old, n - old);
+        }
     }
 
     private int AddCore(ulong id, int parent, string name, EntryFlags flags, long size, long mtime, long ctime)
     {
         int slot = _count;
         EnsureCapacity(slot + 1);
-        Ids[slot] = id;
+        if (Ids != null) Ids[slot] = id;
         Parents[slot] = parent;
         Names[slot] = name;
         Flags[slot] = flags;
@@ -169,7 +179,7 @@ public sealed class VolumeIndex
     {
         int slot = AddCore(id, parentSlot, name, flags, size, mtime, ctime);
         if (_idMap != null) _idMap[id] = slot;
-        _children?.TryAdd(new ChildKey(parentSlot, name), slot);
+        Link(slot, parentSlot);
         Interlocked.Increment(ref _version);
         return slot;
     }
@@ -177,7 +187,7 @@ public sealed class VolumeIndex
     /// <summary>Usado durante a enumeração da MFT: o pai é referenciado por FRN e resolvido depois.</summary>
     internal int AddPending(ulong id, ulong parentId, string name, EntryFlags flags)
     {
-        _pendingParentIds ??= new ulong[Ids.Length];
+        _pendingParentIds ??= new ulong[Parents.Length];
         int slot = AddCore(id, -1, name, flags, -1, 0, 0);
         _pendingParentIds[slot] = parentId;
         _idMap![id] = slot;
@@ -187,7 +197,7 @@ public sealed class VolumeIndex
     internal void SetRootId(ulong id)
     {
         RootId = id;
-        Ids[RootSlot] = id;
+        if (Ids != null) Ids[RootSlot] = id;
         if (_idMap != null) _idMap[id] = RootSlot;
     }
 
@@ -233,9 +243,9 @@ public sealed class VolumeIndex
         if (slot <= RootSlot || IsDeleted(slot)) return;
         Flags[slot] |= EntryFlags.Deleted;
         _liveCount--;
-        _idMap?.Remove(Ids[slot]);
-        _children?.Remove(new ChildKey(Parents[slot], Names[slot]));
-        if (IsDirectory(slot)) InvalidatePaths();
+        if (Ids != null) _idMap?.Remove(Ids[slot]);
+        // continua na lista de filhos do pai; é retirado dela na próxima passagem (FindChild/GetChildren).
+        // Não invalida o cache de caminhos: os descendentes de uma pasta excluída também são excluídos.
         Interlocked.Increment(ref _version);
     }
 
@@ -244,10 +254,8 @@ public sealed class VolumeIndex
         if (slot <= RootSlot) return;
         if (newParent == slot) newParent = RootSlot;
         if (Parents[slot] == newParent && Names[slot] == newName) return;
-        _children?.Remove(new ChildKey(Parents[slot], Names[slot]));
-        Parents[slot] = newParent;
+        if (Parents[slot] != newParent) { Unlink(slot, Parents[slot]); Parents[slot] = newParent; Link(slot, newParent); }
         Names[slot] = newName;
-        _children?.TryAdd(new ChildKey(newParent, newName), slot);
         if (IsDirectory(slot)) InvalidatePaths();
         Interlocked.Increment(ref _version);
     }
@@ -303,17 +311,75 @@ public sealed class VolumeIndex
 
     private void EnsureChildren()
     {
-        if (_children != null) return;
-        var d = new Dictionary<ChildKey, int>(_count);
-        for (int i = 1; i < _count; i++)
-            if (!IsDeleted(i)) d.TryAdd(new ChildKey(Parents[i], Names[i]), i);
-        _children = d;
+        if (_firstChild != null) return;
+        int cap = Parents.Length;
+        var first = new int[cap];
+        var next = new int[cap];
+        Array.Fill(first, -1);
+        for (int i = _count - 1; i >= 1; i--)
+        {
+            if (IsDeleted(i)) continue;
+            int p = Parents[i];
+            if (p < 0) continue;
+            next[i] = first[p];
+            first[p] = i;
+        }
+        _nextSibling = next;
+        _firstChild = first;
+    }
+
+    private void Link(int slot, int parent)
+    {
+        if (_firstChild == null || parent < 0) return;
+        _nextSibling![slot] = _firstChild[parent];
+        _firstChild[parent] = slot;
+    }
+
+    private void Unlink(int slot, int parent)
+    {
+        if (_firstChild == null || parent < 0) return;
+        int prev = -1;
+        for (int c = _firstChild[parent]; c >= 0; prev = c, c = _nextSibling![c])
+        {
+            if (c != slot) continue;
+            if (prev < 0) _firstChild[parent] = _nextSibling![c]; else _nextSibling![prev] = _nextSibling[c];
+            return;
+        }
+    }
+
+    /// <summary>Filhos existentes de uma pasta. Retira da lista os excluídos (requer lock de escrita).</summary>
+    public void GetChildren(int parent, List<int> into)
+    {
+        into.Clear();
+        EnsureChildren();
+        int prev = -1;
+        for (int c = _firstChild![parent]; c >= 0; c = _nextSibling![c])
+        {
+            if (IsDeleted(c) || Parents[c] != parent)
+            {
+                if (prev < 0) _firstChild[parent] = _nextSibling![c]; else _nextSibling![prev] = _nextSibling[c];
+                continue;
+            }
+            into.Add(c);
+            prev = c;
+        }
     }
 
     public int FindChild(int parent, string name)
     {
         EnsureChildren();
-        return _children!.TryGetValue(new ChildKey(parent, name), out int s) ? s : -1;
+        int prev = -1;
+        for (int c = _firstChild![parent]; c >= 0; c = _nextSibling![c])
+        {
+            if (IsDeleted(c) || Parents[c] != parent)
+            {
+                if (prev < 0) _firstChild[parent] = _nextSibling![c]; else _nextSibling![prev] = _nextSibling[c];
+                continue;
+            }
+            if (string.Equals(Names[c], name, StringComparison.OrdinalIgnoreCase)) return c;
+            prev = c;
+        }
+        return -1;
     }
 
     /// <summary>Encontra o slot de um caminho absoluto dentro deste volume (-1 se não existir).</summary>
@@ -337,15 +403,5 @@ public sealed class VolumeIndex
         for (int i = 0; i < n; i++)
             if ((Flags[i] & (EntryFlags.Directory | EntryFlags.Deleted)) == EntryFlags.Directory) list.Add(i);
         return list;
-    }
-
-    private readonly struct ChildKey : IEquatable<ChildKey>
-    {
-        private readonly int _parent;
-        private readonly string _name;
-        public ChildKey(int parent, string name) { _parent = parent; _name = name; }
-        public bool Equals(ChildKey o) => _parent == o._parent && string.Equals(_name, o._name, StringComparison.OrdinalIgnoreCase);
-        public override bool Equals(object? obj) => obj is ChildKey k && Equals(k);
-        public override int GetHashCode() => HashCode.Combine(_parent, StringComparer.OrdinalIgnoreCase.GetHashCode(_name));
     }
 }

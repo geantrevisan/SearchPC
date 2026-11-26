@@ -53,7 +53,7 @@ public static class IndexStore
             if (map[i] < 0) continue;
             int p = v.Parents[i];
             int np = p >= 0 && p < n && map[p] >= 0 ? map[p] : 0;
-            w.Write(v.Ids[i]);
+            w.Write(v.Id(i));
             w.Write(np);
             w.Write((byte)v.Flags[i]);
             w.Write(v.Sizes[i]);
@@ -70,6 +70,7 @@ public static class IndexStore
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20);
         using var r = new BinaryReader(fs, Encoding.UTF8);
         if (r.ReadString() != Magic || r.ReadInt32() != FormatVersion) return result;
+        var names = new NamePool(); // nomes repetidos (index.js, README.md…) viram uma única string
         int count = r.ReadInt32();
         for (int k = 0; k < count; k++)
         {
@@ -92,7 +93,7 @@ public static class IndexStore
                 long size = r.ReadInt64();
                 long mt = r.ReadInt64();
                 long ct = r.ReadInt64();
-                string name = r.ReadString();
+                string name = names.Intern(r.ReadString());
                 v.Add(id, parent, name, flags, size, mt, ct);
             }
             v.JournalId = journal;

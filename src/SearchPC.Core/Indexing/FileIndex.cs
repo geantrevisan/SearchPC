@@ -44,6 +44,24 @@ public sealed class FileIndex : IDisposable
         NotifyChanged(scheduleOrder: false);
     }
 
+    /// <summary>Publica vários volumes de uma vez (uma única reordenação).</summary>
+    public void SetVolumes(IReadOnlyCollection<VolumeIndex> volumes)
+    {
+        if (volumes.Count == 0) return;
+        lock (_gate)
+        {
+            var list = _volumes.ToList();
+            foreach (var volume in volumes)
+            {
+                int i = list.FindIndex(v => string.Equals(v.Root, volume.Root, StringComparison.OrdinalIgnoreCase));
+                if (i >= 0) list[i] = volume; else list.Add(volume);
+            }
+            Volatile.Write(ref _volumes, list.ToArray());
+        }
+        RebuildNameOrder();
+        NotifyChanged(scheduleOrder: false);
+    }
+
     public void RemoveVolume(string root)
     {
         lock (_gate)

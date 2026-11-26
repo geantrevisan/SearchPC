@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using SearchPC.Core.Indexing;
@@ -18,6 +19,8 @@ public sealed class IndexManager : IDisposable
     private readonly List<IDisposable> _monitors = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly Dictionary<string, string> _volumeStatus = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _reconciling = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _rerun = new(StringComparer.OrdinalIgnoreCase);
     private Timer? _autosave;
 
     public FileIndex Index { get; } = new();
@@ -47,7 +50,7 @@ public sealed class IndexManager : IDisposable
         {
             var sw = Stopwatch.StartNew();
             cached = IndexStore.Load(AppSettings.IndexPath);
-            foreach (var v in cached) Index.SetVolume(v);
+            Index.SetVolumes(cached);
             if (cached.Count > 0) Report("*", $"Índice carregado do disco em {sw.ElapsedMilliseconds} ms");
         }
         catch (Exception ex)
@@ -65,8 +68,17 @@ public sealed class IndexManager : IDisposable
         IsBusy = false;
         Report("*", null);
         Save();
+        cached.Clear();
+        TrimMemory();
         _autosave = new Timer(_ => Save(), null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
     });
+
+    /// <summary>Devolve ao Windows a memória temporária usada na indexação (listas, cópias de arrays).</summary>
+    private static void TrimMemory()
+    {
+        GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
 
     private static bool Same(string a, string b) => string.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
@@ -145,30 +157,66 @@ public sealed class IndexManager : IDisposable
     {
         var ct = _cts.Token;
         var sw = Stopwatch.StartNew();
-        Report(root, $"Varrendo {root}…");
-        var vol = DirectoryScanner.Scan(root, _settings.ExcludedFolders, ct,
-            new Progress<int>(n => Report(root, $"Varrendo {root}… {n:N0}")));
-        vol.MetadataComplete = true;
-        Index.SetVolume(vol);
-        Report(root, $"{root}: {vol.LiveCount:N0} itens em {sw.Elapsed.TotalSeconds:0.0} s");
+        VolumeIndex vol;
 
+        if (cached is { Mode: VolumeMode.Scan })
+        {
+            // índice salvo já está publicado e pesquisável: monitora desde já e só aplica as diferenças
+            vol = cached;
+            StartWatcher(vol);
+            lock (_reconciling)
+            {
+                // já existe uma verificação em andamento: ela repete a passada ao terminar
+                if (!_reconciling.Add(root)) { _rerun.Add(root); return; }
+            }
+            try
+            {
+                int n = 0;
+                bool again;
+                do
+                {
+                    Report(root, $"Verificando mudanças em {root}…");
+                    n += DirectoryScanner.Reconcile(vol, _settings.ExcludedFolders, ct,
+                        new Progress<int>(d => Report(root, $"Verificando mudanças em {root}… {d:N0} pastas")));
+                    lock (_reconciling) again = _rerun.Remove(root);
+                } while (again);
+                if (n > 0) Index.NotifyChanged();
+                Report(root, $"{root}: {n:N0} mudanças em {sw.Elapsed.TotalSeconds:0.0} s");
+            }
+            finally { lock (_reconciling) _reconciling.Remove(root); }
+        }
+        else
+        {
+            Report(root, $"Varrendo {root}…");
+            vol = DirectoryScanner.Scan(root, _settings.ExcludedFolders, ct,
+                new Progress<int>(n => Report(root, $"Varrendo {root}… {n:N0}")));
+            vol.MetadataComplete = true;
+            Index.SetVolume(vol);
+            Report(root, $"{root}: {vol.LiveCount:N0} itens em {sw.Elapsed.TotalSeconds:0.0} s");
+            StartWatcher(vol);
+        }
+        Report(root, null);
+    }
+
+    private void StartWatcher(VolumeIndex vol)
+    {
         try
         {
             var watcher = new ScanWatcher(Index, vol, _settings.ExcludedFolders);
             watcher.RescanRequired += v => Task.Run(() =>
             {
-                lock (_monitors) { _monitors.Remove(watcher); }
+                lock (_monitors) { if (!_monitors.Remove(watcher)) return; }
                 watcher.Dispose();
-                IndexByScan(v.Root, null);
+                // buffer do watcher estourou: confere o volume no lugar em vez de reindexar do zero
+                try { IndexByScan(v.Root, v); } catch (Exception e) { Report(v.Root, e.Message); }
             });
             lock (_monitors) _monitors.Add(watcher);
             watcher.Start();
         }
         catch (Exception ex)
         {
-            Report(root, $"Não foi possível monitorar {root}: {ex.Message}");
+            Report(vol.Root, $"Não foi possível monitorar {vol.Root}: {ex.Message}");
         }
-        Report(root, null);
     }
 
     /// <summary>Descarta o índice e reindexa tudo.</summary>
