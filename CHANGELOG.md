@@ -8,6 +8,15 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.0.1 — 26/11/2026
+
+### Indexação
+- **Sem reindexar tudo ao abrir**: no modo sem administrador, o SearchPC usa o índice salvo na hora e só aplica o que mudou no disco (arquivos novos, apagados, renomeados ou alterados).
+- Quando o Windows perde eventos de mudança, a unidade é conferida no lugar em vez de ser varrida do zero.
+
+### Desempenho
+- **Uso de memória cerca de 3× menor**: nomes repetidos compartilham memória, estruturas internas mais enxutas e a memória temporária da indexação é devolvida ao Windows.
+
 ## 1.0.0 — 20/10/2026
 
 ### Pesquisa instantânea (estilo Everything)
