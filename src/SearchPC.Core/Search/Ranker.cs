@@ -83,12 +83,33 @@ public static class Ranker
         "\\$Recycle.Bin", "\\System Volume Information", "\\node_modules", "\\.git\\", "\\obj\\", "\\bin\\Debug",
         "\\.nuget\\", "\\AppData\\Local\\Microsoft\\", "\\WinSxS",
         "\\User Data\\", "\\.cache\\", "\\AppData\\Local\\pip\\",
+        // Linux / macOS (caminhos comparados com "\\" — veja Normalize)
+        "\\.local\\share\\Trash\\", "\\.var\\app\\", "\\.npm\\", "\\.cargo\\registry\\", "\\site-packages\\",
+        ".app\\Contents\\", "\\Library\\Caches\\", "\\Library\\Containers\\", "\\Library\\Application Support\\", "\\.Trash\\",
     };
+
+    private static readonly string[] UnixSystemRoots =
+        { "\\usr\\", "\\var\\", "\\etc\\", "\\opt\\", "\\boot\\", "\\lib", "\\bin\\", "\\sbin\\", "\\srv\\", "\\tmp\\",
+          "\\System\\", "\\Library\\", "\\private\\", "\\cores\\" };
+
+    /// <summary>No Linux/macOS troca "/" por "\\" para reaproveitar as mesmas listas.</summary>
+    private static string Normalize(string path) => VolumeIndex.Sep == '/' ? path.Replace('/', '\\') : path;
+
+    /// <summary>Pastas de aplicativos: Menu Iniciar (Windows), /usr/share/applications (Linux), /Applications (macOS).</summary>
+    private static bool IsAppLauncherFolder(string p) =>
+        p.Contains("Start Menu", StringComparison.OrdinalIgnoreCase) || p.Contains("Menu Iniciar", StringComparison.OrdinalIgnoreCase)
+        || p.EndsWith("\\applications", StringComparison.Ordinal) || p.StartsWith("\\Applications", StringComparison.Ordinal)
+        || p.Contains("\\Applications\\", StringComparison.Ordinal);
 
     /// <summary>Pastas de sistema/cache que poluem resultados de "pesquisa rápida".</summary>
     public static bool IsSystemLocation(string parentPath)
     {
-        string p = parentPath.EndsWith('\\') ? parentPath : parentPath + "\\";
+        string p = Normalize(parentPath);
+        p = p.EndsWith('\\') ? p : p + "\\";
+        // Linux/macOS: pastas do sistema fora de /home e /Users (exceto as de aplicativos)
+        if (VolumeIndex.Sep == '/' && !IsAppLauncherFolder(p.TrimEnd('\\')))
+            foreach (var r in UnixSystemRoots)
+                if (p.StartsWith(r, StringComparison.Ordinal)) return true;
         // X:\Windows\ (mas não ...\Microsoft\Windows\Start Menu)
         if (p.Length >= 11 && p[1] == ':' && p.AsSpan(2).StartsWith("\\Windows\\", StringComparison.OrdinalIgnoreCase)) return true;
         foreach (var f in SystemFragments)
@@ -122,8 +143,8 @@ public static class Ranker
         if (cat == FileCategory.Application && prioritizeApps)
         {
             score += 200;
-            string path = vol.GetParentPath(slot);
-            if (path.Contains("Start Menu", StringComparison.OrdinalIgnoreCase) || path.Contains("Menu Iniciar", StringComparison.OrdinalIgnoreCase)) score += 250;
+            string path = Normalize(vol.GetParentPath(slot));
+            if (IsAppLauncherFolder(path)) score += 250;
             if (path.Contains("Program Files", StringComparison.OrdinalIgnoreCase)) score += 60;
         }
         else if (dir) score += 40;
@@ -136,7 +157,7 @@ public static class Ranker
         var flags = vol.FlagsOf(slot);
         if ((flags & (EntryFlags.Hidden | EntryFlags.System)) != 0) score -= 150;
         if (name.StartsWith('$') || name.StartsWith('.')) score -= 120;
-        string parentPath = vol.GetParentPath(slot);
+        string parentPath = Normalize(vol.GetParentPath(slot));
         if (parentPath.Contains("\\Windows\\WinSxS", StringComparison.OrdinalIgnoreCase)
             || parentPath.Contains("\\AppData\\Local\\Temp", StringComparison.OrdinalIgnoreCase)
             || parentPath.Contains("node_modules", StringComparison.OrdinalIgnoreCase)

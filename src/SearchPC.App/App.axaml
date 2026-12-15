@@ -1,0 +1,30 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SearchPC.App.App"
+             Name="SearchPC"
+             RequestedThemeVariant="Default">
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://SearchPC/Styles/Theme.axaml" />
+    </Application.Styles>
+
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon Icon="/Assets/app.ico" ToolTipText="SearchPC" Clicked="OnTrayClicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="Abrir SearchPC" Click="OnTrayOpen" />
+                        <NativeMenuItem Header="Pesquisa rápida" Click="OnTraySpotlight" />
+                        <NativeMenuItem Header="Configurações" Click="OnTraySettings" />
+                        <NativeMenuItemSeparator />
+                        <NativeMenuItem Header="Verificar atualizações" Click="OnTrayUpdates" />
+                        <NativeMenuItem Header="Novidades" Click="OnTrayWhatsNew" />
+                        <NativeMenuItem Header="Reindexar tudo" Click="OnTrayReindex" />
+                        <NativeMenuItemSeparator />
+                        <NativeMenuItem Header="Sair" Click="OnTrayExit" />
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
+</Application>

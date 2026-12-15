@@ -1,0 +1,212 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:fi="using:FluentIcons.Avalonia"
+             xmlns:c="using:SearchPC.App.Controls"
+             x:Class="SearchPC.App.Views.SettingsPage"
+             Foreground="{DynamicResource Brush.TextPrimary}">
+
+    <UserControl.Styles>
+        <Style Selector="ToggleSwitch">
+            <Setter Property="OnContent" Value="" />
+            <Setter Property="OffContent" Value="" />
+            <Setter Property="MinWidth" Value="0" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinWidth" Value="200" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="36,26,36,40" MaxWidth="980">
+            <TextBlock Text="Configurações" Classes="title" />
+            <TextBlock Text="As alterações são aplicadas e salvas automaticamente." Classes="caption" Margin="0,4,0,0" />
+
+            <!-- ======================================================= SPOTLIGHT -->
+            <Border Classes="card" Margin="0,22,0,0" Padding="22,20">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="52" Height="52" CornerRadius="12" Background="{DynamicResource Brush.Accent}">
+                        <fi:SymbolIcon Symbol="Search" FontSize="26" Foreground="{DynamicResource Brush.OnAccent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="18,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="Pesquisa rápida (estilo Spotlight)" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SpotlightIntro" Classes="caption" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Experimentar" Classes="accent" Click="TrySpotlight_Click" Margin="0,0,14,0" />
+                        <ToggleSwitch x:Name="SpotlightEnabled" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Text="Atalho e aparência" Classes="section" />
+            <c:SettingRow x:Name="SpotlightHotkeyRow" Icon="Keyboard" Title="Atalho de teclado">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="SpotlightHotkeyButton" MinWidth="170" Tag="spotlight" />
+                    <Button Margin="8,0,0,0" Content="Padrão" Click="ResetSpotlightHotkey_Click" />
+                </StackPanel>
+            </c:SettingRow>
+            <c:SettingRow Icon="Location" Title="Posição na tela" Description="Onde a barra aparece no monitor em que está o mouse.">
+                <ComboBox x:Name="SpotlightPositionBox" />
+            </c:SettingRow>
+            <c:SettingRow Icon="ResizeLarge" Title="Tamanho">
+                <ComboBox x:Name="SpotlightSizeBox" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="SpotlightBackdropRow" Icon="Color" Title="Efeito de fundo">
+                <ComboBox x:Name="SpotlightBackdropBox" />
+            </c:SettingRow>
+            <c:SettingRow Icon="Eye" Title="Painel de pré-visualização" Description="Mostra miniatura, tipo, tamanho e datas do item selecionado.">
+                <ToggleSwitch x:Name="ShowPreviewSwitch" />
+            </c:SettingRow>
+            <c:SettingRow Icon="TextNumberList" Title="Quantidade de resultados">
+                <ComboBox x:Name="MaxResultsBox" />
+            </c:SettingRow>
+            <c:SettingRow Icon="Sparkle" Title="Animações" Description="Entrada suave ao abrir a barra.">
+                <ToggleSwitch x:Name="AnimationsSwitch" />
+            </c:SettingRow>
+
+            <TextBlock Text="Resultados do Spotlight" Classes="section" />
+            <Border Classes="card" Padding="16,14" Margin="0,0,0,3">
+                <StackPanel>
+                    <Grid ColumnDefinitions="40,*">
+                        <fi:SymbolIcon Symbol="Apps" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Categorias exibidas" FontSize="14" />
+                            <TextBlock Text="Escolha o que aparece na pesquisa rápida (como em Ajustes do Sistema → Spotlight no Mac)." Classes="caption" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel x:Name="CategoryChips" Margin="40,12,0,0" />
+                </StackPanel>
+            </Border>
+            <c:SettingRow x:Name="PrioritizeAppsRow" Icon="Apps" Title="Priorizar aplicativos">
+                <ToggleSwitch x:Name="PrioritizeAppsSwitch" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="HideSystemRow" Icon="FolderProhibited" Title="Ocultar pastas de sistema e cache">
+                <ToggleSwitch x:Name="HideSystemSwitch" />
+            </c:SettingRow>
+            <c:SettingRow Icon="EyeOff" Title="Mostrar arquivos ocultos e de sistema">
+                <ToggleSwitch x:Name="ShowHiddenSwitch" />
+            </c:SettingRow>
+
+            <TextBlock Text="Recursos inteligentes" Classes="section" />
+            <c:SettingRow Icon="Calculator" Title="Calculadora" Description="Digite 2+2, 15% de 300, (4+6)^2 ou sqrt(81) e veja o resultado na hora. Enter copia.">
+                <ToggleSwitch x:Name="CalculatorSwitch" />
+            </c:SettingRow>
+            <c:SettingRow Icon="Globe" Title="Pesquisar na web" Description="Mostra a opção de pesquisar o termo no navegador.">
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="SearchEngineBox" MinWidth="130" Margin="0,0,14,0" />
+                    <ToggleSwitch x:Name="WebSearchSwitch" />
+                </StackPanel>
+            </c:SettingRow>
+            <c:SettingRow Icon="History" Title="Mostrar recentes" Description="Com a barra vazia, lista os últimos itens que você abriu.">
+                <ToggleSwitch x:Name="ShowRecentsSwitch" />
+            </c:SettingRow>
+            <c:SettingRow Icon="BrainCircuit" Title="Aprender com o uso" Description="Itens que você abre com frequência sobem no ranking.">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Limpar histórico" Margin="0,0,14,0" Click="ClearHistory_Click" />
+                    <ToggleSwitch x:Name="LearnSwitch" />
+                </StackPanel>
+            </c:SettingRow>
+
+            <!-- ======================================================= APARÊNCIA -->
+            <TextBlock Text="Aparência" Classes="section" />
+            <c:SettingRow x:Name="ThemeRow" Icon="DarkTheme" Title="Tema">
+                <ComboBox x:Name="ThemeBox" />
+            </c:SettingRow>
+            <Border Classes="card" Padding="16,14" Margin="0,0,0,3">
+                <StackPanel>
+                    <Grid ColumnDefinitions="40,*">
+                        <fi:SymbolIcon Symbol="Color" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Cor de destaque" FontSize="14" />
+                            <TextBlock x:Name="AccentHint" Classes="caption" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel x:Name="AccentSwatches" Margin="40,12,0,0" />
+                </StackPanel>
+            </Border>
+            <c:SettingRow x:Name="WindowBackdropRow" Icon="Window" Title="Efeito da janela principal">
+                <ComboBox x:Name="WindowBackdropBox" />
+            </c:SettingRow>
+            <c:SettingRow Icon="TextAlignJustify" Title="Linhas compactas" Description="Mostra mais resultados por tela na janela principal.">
+                <ToggleSwitch x:Name="CompactSwitch" />
+            </c:SettingRow>
+
+            <!-- ======================================================= INDEXAÇÃO -->
+            <TextBlock Text="Indexação" Classes="section" />
+            <c:SettingRow x:Name="ModeRow" Icon="Database" Title="Modo de indexação">
+                <Button x:Name="AdminButton" Content="Reiniciar como administrador" Classes="accent" Click="RestartAdmin_Click" />
+            </c:SettingRow>
+            <Border Classes="card" Padding="16,14" Margin="0,0,0,3">
+                <StackPanel>
+                    <Grid ColumnDefinitions="40,*">
+                        <fi:SymbolIcon Symbol="HardDrive" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock x:Name="DrivesTitle" Text="Unidades indexadas" FontSize="14" />
+                            <TextBlock x:Name="DrivesHint" Classes="caption" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel x:Name="DrivesPanel" Margin="40,10,0,0" />
+                    <CheckBox x:Name="RemovableCheck" Margin="40,6,0,0" Content="Incluir unidades removíveis (pen drives, HDs externos)" />
+                </StackPanel>
+            </Border>
+            <Border Classes="card" Padding="16,14" Margin="0,0,0,3">
+                <StackPanel>
+                    <Grid ColumnDefinitions="40,*,Auto">
+                        <fi:SymbolIcon Symbol="FolderProhibited" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Pastas excluídas" FontSize="14" />
+                            <TextBlock x:Name="ExcludedHint" Classes="caption" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="Adicionar pasta…" Click="AddExcluded_Click" />
+                            <Button Content="Remover" Margin="8,0,0,0" Click="RemoveExcluded_Click" />
+                        </StackPanel>
+                    </Grid>
+                    <ListBox x:Name="ExcludedList" Margin="40,10,0,0" MaxHeight="180" Background="Transparent" />
+                </StackPanel>
+            </Border>
+            <c:SettingRow Icon="ArrowSync" Title="Reconstruir índice" Description="Descarta o índice salvo e indexa tudo de novo.">
+                <Button Content="Reindexar agora" Click="Reindex_Click" />
+            </c:SettingRow>
+
+            <!-- ======================================================= GERAL -->
+            <TextBlock Text="Geral" Classes="section" />
+            <c:SettingRow x:Name="AutostartRow" Icon="Rocket" Title="Iniciar com o sistema" Description="Fica na bandeja, pronto para o atalho.">
+                <ToggleSwitch x:Name="AutostartSwitch" />
+            </c:SettingRow>
+            <c:SettingRow Icon="ArrowMinimize" Title="Iniciar minimizado na bandeja">
+                <ToggleSwitch x:Name="StartMinimizedSwitch" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="MainHotkeyRow" Icon="Keyboard" Title="Atalho da janela principal">
+                <Button x:Name="MainHotkeyButton" MinWidth="170" Tag="main" />
+            </c:SettingRow>
+            <c:SettingRow x:Name="DataFolderRow" Icon="FolderOpen" Title="Pasta de dados">
+                <Button Content="Abrir pasta" Click="OpenData_Click" />
+            </c:SettingRow>
+
+            <!-- ======================================================= SOBRE -->
+            <TextBlock Text="Sobre e atualizações" Classes="section" />
+            <Border Classes="card" Padding="18,16" Margin="0,0,0,3">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Image Source="/Assets/app.ico" Width="44" Height="44" />
+                    <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionText" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock x:Name="InstallKindText" Classes="caption" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Novidades" Margin="0,0,8,0" Click="WhatsNew_Click" />
+                        <Button Content="GitHub" Margin="0,0,8,0" Click="GitHub_Click" />
+                        <Button Content="Verificar atualizações" Classes="accent" Click="CheckUpdates_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <c:SettingRow Icon="ArrowDownload" Title="Verificar atualizações automaticamente"
+                          Description="Uma vez por dia o SearchPC consulta as releases do GitHub e avisa. Nada é instalado sem você confirmar.">
+                <ToggleSwitch x:Name="AutoUpdateSwitch" />
+            </c:SettingRow>
+
+            <TextBlock x:Name="AboutText" Classes="caption" Margin="2,24,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

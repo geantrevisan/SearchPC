@@ -1,8 +1,8 @@
 # SearchPC
 
-[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/) ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4) [![Release](https://img.shields.io/github/v/release/geantrevisan/SearchPC)](https://github.com/geantrevisan/SearchPC/releases/latest) [![Build](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml/badge.svg)](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/) ![Windows | Linux | macOS](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-0078D4) [![Release](https://img.shields.io/github/v/release/geantrevisan/SearchPC)](https://github.com/geantrevisan/SearchPC/releases/latest) [![Build](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml/badge.svg)](https://github.com/geantrevisan/SearchPC/actions/workflows/build.yml) [![MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
-Pesquisa instantânea de arquivos para Windows em **.NET 8 / WPF**, inspirada no
+Pesquisa instantânea de arquivos para **Windows, Linux e macOS** em **.NET 8 / Avalonia**, inspirada no
 **Everything** (voidtools) e no **Spotlight** do macOS. Código escrito do zero, sem usar código de nenhum dos dois.
 
 <p align="center">
@@ -26,17 +26,34 @@ Baixe a versão mais recente em **[Releases](https://github.com/geantrevisan/Sea
 | Arquivo | Para quem |
 |---|---|
 | `SearchPC-Setup-<versão>.exe` | Instalador (recomendado): Menu Iniciar, atalho "SearchPC (administrador)" para o modo NTFS instantâneo, opção de iniciar com o Windows e desinstalador. Não precisa de administrador para instalar. |
-| `SearchPC-<versão>-win-x64-portable.zip` | Versão portátil: descompacte e execute `SearchPC.exe`. |
+| `SearchPC-<versão>-win-x64-portable.zip` | Windows, versão portátil: descompacte e execute `SearchPC.exe`. |
+| `SearchPC-<versão>-linux-x64.tar.gz` / `linux-arm64` | Linux: descompacte e rode `./install.sh` (instala só para o seu usuário, sem `sudo`, com atalho no menu e o comando `searchpc`; `./install.sh --uninstall` remove). |
+| `SearchPC-<versão>-macos-arm64.zip` / `macos-x64` | macOS 11+: descompacte e arraste `SearchPC.app` para Aplicativos (`arm64` = Apple Silicon, `x64` = Intel). |
 
-Não é preciso instalar o .NET: o executável já inclui tudo. Requer Windows 10 (1809+) ou Windows 11, 64 bits.
-O SearchPC **se atualiza sozinho**: uma vez por dia confere as releases do GitHub, mostra as novidades e só instala com a sua confirmação (o download é conferido pelo `SHA256SUMS.txt`).
+Não é preciso instalar o .NET: o executável já inclui tudo.
+No Windows (10 1809+ ou 11, 64 bits) o SearchPC **se atualiza sozinho**: uma vez por dia confere as releases do GitHub, mostra as novidades e só instala com a sua confirmação (o download é conferido pelo `SHA256SUMS.txt`). No Linux e no macOS ele avisa da nova versão e abre a página para baixar.
 
-> Na primeira execução o Windows SmartScreen pode avisar "editor desconhecido", porque o executável não tem assinatura digital. Clique em **Mais informações → Executar assim mesmo**.
+> **Windows:** na primeira execução o SmartScreen pode avisar "editor desconhecido", porque o executável não tem assinatura digital. Clique em **Mais informações → Executar assim mesmo**.
+>
+> **macOS:** o app não é assinado por um desenvolvedor Apple. Na primeira vez, clique com o botão direito em `SearchPC.app` → **Abrir**, ou rode `xattr -dr com.apple.quarantine /Applications/SearchPC.app`.
+> O atalho global usa `Option+Espaço` (o `Cmd+Espaço` é do Spotlight do sistema).
+>
+> **Linux:** funciona em X11 e Wayland (via XWayland). No Wayland os apps não podem registrar atalhos globais: crie um atalho do sistema para `searchpc --spotlight`. Precisa de `libICE`, `libSM` e `fontconfig` (já presentes nas distribuições com desktop).
+
+### Diferenças entre os sistemas
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Indexação | MFT do NTFS + USN Journal (como administrador) ou varredura + monitoramento | Varredura de `/` + monitoramento (pula `/proc`, `/sys`, rede, FUSE, `/mnt/c` do WSL…) | Varredura + monitoramento (FSEvents) |
+| Atalho global | ✔ | ✔ X11 · Wayland pelo atalho do sistema | ✔ |
+| Vidro / Mica | Mica e Acrílico | fundo sólido | vidro desfocado |
+| Ícones dos arquivos | ícones do sistema | ícones por tipo | ícones por tipo |
+| Atualização | automática | aviso + página de download | aviso + página de download |
 
 ## Recursos
 
-- **Visual moderno (Fluent / Windows 11)** — barra de título própria com **Mica**, tema claro/escuro
-  (ou seguindo o Windows), cor de destaque configurável, navegação lateral, chips de filtro e
+- **Visual moderno (Fluent)** — barra de título própria com **Mica** no Windows 11 e vidro no macOS, tema claro/escuro
+  (ou seguindo o sistema), cor de destaque configurável, navegação lateral, chips de filtro e
   opções de pesquisa dentro da caixa (Aa · ab · á · caminho · .*).
 - **Janela principal (estilo Everything)** — lista virtual com milhões de itens, ordenação por coluna,
   favoritos, arrastar para o Explorer, exportar CSV e resultados que se atualizam sozinhos.
@@ -52,12 +69,12 @@ O SearchPC **se atualiza sozinho**: uma vez por dia confere as releases do GitHu
 | Situação | Indexação | Atualização em tempo real |
 |---|---|---|
 | NTFS **como administrador** | Lê a MFT inteira com `FSCTL_ENUM_USN_DATA` (milhões de arquivos em segundos). Tamanho/datas são preenchidos depois, pasta por pasta, com `GetFileInformationByHandleEx(FileIdBothDirectoryInfo)`. | Lê o **USN Journal** (`FSCTL_READ_USN_JOURNAL`) a cada 0,5 s |
-| Sem administrador, FAT/exFAT/ReFS | Varredura paralela das pastas (`FileSystemEnumerable`) | `FileSystemWatcher` |
+| Sem administrador, FAT/exFAT/ReFS, Linux, macOS | Varredura paralela e contínua das pastas (`FileSystemEnumerable`); o índice já pode ser pesquisado durante a varredura | `FileSystemWatcher` (+ conferência periódica no Linux) |
 
 - O índice fica em memória como *struct of arrays* (pouca memória, varredura paralela).
 - Uma **ordenação global por nome é pré-calculada**; a pesquisa varre na ordem física e
   ordena pelos "ranks" — por isso o resultado já sai ordenado.
-- Ao fechar, o índice é salvo em `%LOCALAPPDATA%\SearchPC\index.db`. No NTFS, na próxima
+- Ao fechar, o índice é salvo em `%LOCALAPPDATA%\SearchPC\index.db` (Linux: `~/.local/share/SearchPC`, macOS: `~/Library/Application Support/SearchPC`). No NTFS, na próxima
   abertura só as mudanças desde o último `NextUsn` são lidas do journal (abertura instantânea).
 
 Benchmark do núcleo (2 milhões de entradas, 2 núcleos de CPU): pesquisas de 60–130 ms.
@@ -95,17 +112,25 @@ Por padrão a pesquisa **ignora acentos** (`acao` encontra `ação`) — ative
 | `Ctrl+,` | Configurações |
 
 Os atalhos podem ser trocados em **Ajustes** (clique no botão e pressione a combinação).
-Tudo fica salvo em `%LOCALAPPDATA%\SearchPC\settings.json`.
+Tudo fica salvo em `settings.json`, na mesma pasta do índice. No Mac, `Ctrl` vira `Cmd` e `Alt` vira `Option`.
 
 ## Compilar e executar
 
-Requer o **.NET 8 SDK** (ou Visual Studio 2022 17.8+ com ".NET desktop development").
+Requer o **.NET 8 SDK** em qualquer sistema (Windows, Linux ou macOS).
 
 ```powershell
-build.cmd                                    # compila e abre o SearchPC
-dotnet test                                  # testes do núcleo (rodam até no Linux)
-build-installer.cmd 1.0.0                    # gera dist\SearchPC-Setup-1.0.0.exe, o ZIP portátil e SHA256SUMS.txt
+build.cmd                                    # Windows: compila e abre o SearchPC
+dotnet run --project src/SearchPC.App        # qualquer sistema
+dotnet test                                  # testes
+build-installer.cmd 1.0.0                    # Windows: dist\SearchPC-Setup-1.0.0.exe, ZIP portátil e SHA256SUMS.txt
 ```
+
+Os pacotes de Linux (`.tar.gz`) e macOS (`.app`) são gerados pelo GitHub Actions; os arquivos usados
+ficam em [packaging/](packaging/) (`install.sh`, `searchpc.desktop`, `Info.plist`, `make-app.sh`).
+
+Variáveis de ambiente úteis para testar: `SEARCHPC_DATA=<pasta>` usa outra pasta de dados (e roda junto com a
+cópia instalada); `SEARCHPC_SNAPSHOT=<arquivo.png>` salva uma imagem da janela e fecha
+(com `SEARCHPC_SNAPSHOT_QUERY`, `SEARCHPC_SNAPSHOT_SPOTLIGHT`, `SEARCHPC_SNAPSHOT_PAGE=settings|syntax`, `SEARCHPC_SNAPSHOT_THEME=Dark|Light`).
 
 O instalador usa o [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`).
 
@@ -120,8 +145,9 @@ Para o modo NTFS instantâneo, abra pelo atalho **SearchPC (administrador)** ou 
    git tag v1.0.1
    git push origin v1.0.1
    ```
-3. O GitHub Actions ([release.yml](.github/workflows/release.yml)) roda os testes, gera o instalador, o ZIP
-   portátil e o `SHA256SUMS.txt` e publica a release. Quem já usa o SearchPC recebe o aviso de atualização.
+3. O GitHub Actions ([release.yml](.github/workflows/release.yml)) roda os testes e gera, em paralelo, o instalador
+   e o ZIP do Windows, os `.tar.gz` do Linux (x64/arm64) e os `.app` do macOS (arm64/x64); depois junta tudo
+   com o `SHA256SUMS.txt` e publica a release. Quem já usa o SearchPC recebe o aviso de atualização.
 
 ## Estrutura
 
@@ -139,16 +165,20 @@ src/SearchPC.Core/          biblioteca (net8.0, sem UI)
   Search/Ranker.cs            relevância estilo Spotlight (filtros, aprendizado)
   Search/Calculator.cs        calculadora do Spotlight
   IndexManager.cs             orquestração (cache → NTFS/varredura → monitores)
-installer/SearchPC.iss       instalador (Inno Setup)
+installer/SearchPC.iss       instalador do Windows (Inno Setup)
+packaging/linux/            install.sh, searchpc.desktop, ícone
+packaging/macos/            Info.plist e make-app.sh (monta o SearchPC.app)
 .github/workflows/          build + testes a cada push · release ao criar uma tag v*.*.*
-src/SearchPC.App/           WPF
-  Themes/Controls.xaml        estilos Fluent feitos à mão (sem pacotes externos)
-  Services/ThemeManager.cs    paleta claro/escuro + cor de destaque (troca em tempo real)
-  Services/WindowEffects.cs   Mica/Acrílico/cantos arredondados via DWM (Windows 11)
-  MainWindow                  janela principal (Everything)
-  SpotlightWindow             pesquisa rápida (Spotlight)
+src/SearchPC.App/           Avalonia 12 (Windows, Linux, macOS)
+  Program.cs · App.axaml      inicialização, instância única, bandeja, atalhos globais
+  Styles/Theme.axaml          estilos Fluent e paleta claro/escuro
+  Platform/                   código por sistema: ícones, atalho global (Win32/X11/Carbon),
+                              abrir/mostrar na pasta, iniciar com o sistema, instância única
+  Services/ThemeManager.cs    tema e cor de destaque (troca em tempo real)
+  Views/MainWindow            janela principal (Everything)
+  Views/SpotlightWindow       pesquisa rápida (Spotlight)
   Views/SettingsPage          configurações · Views/SyntaxPage  referência da sintaxe
-  Services/UpdateService.cs   atualização automática pelas releases do GitHub (SHA-256 conferido)
+  Services/UpdateService.cs   atualização pelas releases do GitHub (SHA-256 conferido)
   Views/UpdateWindows.cs      janelas "Nova versão disponível" e "Novidades"
 tests/SearchPC.Tests/       xUnit: sintaxe, ordenação, USN, persistência, varredura, desempenho
 ```

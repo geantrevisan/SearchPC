@@ -9,3 +9,7 @@
 *.png binary
 *.gif binary
 *.mp4 binary
+*.axaml text eol=crlf
+*.sh text eol=lf
+*.desktop text eol=lf
+*.plist text eol=lf

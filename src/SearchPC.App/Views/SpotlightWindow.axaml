@@ -1,0 +1,134 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:fi="using:FluentIcons.Avalonia"
+        xmlns:v="using:SearchPC.App.Views"
+        x:Class="SearchPC.App.Views.SpotlightWindow"
+        Title="SearchPC — Pesquisa rápida"
+        ShowInTaskbar="False" Topmost="True" CanResize="False"
+        Width="760" SizeToContent="Height"
+        Background="Transparent"
+        Foreground="{DynamicResource Brush.TextPrimary}">
+
+    <Window.Styles>
+        <Style Selector="ListBox#HitList">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0,4" />
+        </Style>
+        <Style Selector="ListBox#HitList ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="8,0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="ListBox#HitList ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+        </Style>
+        <Style Selector="ListBox#HitList ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+        </Style>
+        <Style Selector="ListBox#HitList ListBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border#Body">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.14" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </Window.Styles>
+
+    <Border x:Name="Card" Background="{DynamicResource Brush.SpotTint}">
+        <Border x:Name="Body">
+            <Grid RowDefinitions="Auto,Auto,Auto">
+                <!-- ======================== campo de pesquisa -->
+                <Grid Height="62" Margin="20,0,12,0" ColumnDefinitions="Auto,*,Auto,Auto">
+                    <fi:SymbolIcon Symbol="Search" FontSize="24" Margin="0,0,14,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                    <TextBox x:Name="Query" Grid.Column="1" Classes="bare" FontSize="25" FontWeight="Light"
+                             PlaceholderText="Pesquisa SearchPC" />
+                    <Image x:Name="TopIcon" Grid.Column="2" Width="30" Height="30" Margin="10,0,6,0" VerticalAlignment="Center" />
+                    <Button Grid.Column="3" Classes="subtle" ToolTip.Tip="Configurações da pesquisa rápida (Ctrl+,)"
+                            Foreground="{DynamicResource Brush.TextSecondary}" Click="Settings_Click">
+                        <fi:SymbolIcon Symbol="Settings" FontSize="17" />
+                    </Button>
+                </Grid>
+
+                <!-- ======================== resultados + pré-visualização -->
+                <Grid x:Name="ResultsArea" Grid.Row="1" IsVisible="False" RowDefinitions="1,*">
+                    <Border Background="{DynamicResource Brush.Divider}" />
+                    <Grid x:Name="ResultsGrid" Grid.Row="1" Height="430" ColumnDefinitions="420,*">
+                        <ListBox x:Name="HitList" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="v:SpotlightRow">
+                                    <Panel>
+                                        <TextBlock Text="{Binding Header}" FontSize="11.5" FontWeight="SemiBold" Margin="12,10,0,3"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" IsVisible="{Binding IsHeader}" />
+                                        <Grid Margin="10,0" Height="{Binding RowHeight}" ColumnDefinitions="34,*,Auto" IsVisible="{Binding !IsHeader}">
+                                            <Image Source="{Binding Icon}" Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                            <Border Width="26" Height="26" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Background="{DynamicResource Brush.AccentSubtle}" IsVisible="{Binding HasGlyph}">
+                                                <fi:SymbolIcon Symbol="{Binding Glyph}" FontSize="15" />
+                                            </Border>
+                                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0" ColumnDefinitions="Auto,*">
+                                                <TextBlock Text="{Binding Name}" FontSize="{Binding NameSize}" TextTrimming="CharacterEllipsis"
+                                                           MaxWidth="{Binding MaxNameWidth}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="12" Margin="8,1,0,0" Opacity="0.62"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Grid.Column="2" Text="{Binding Shortcut}" FontSize="11" Opacity="0.55" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Panel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border x:Name="PreviewPane" Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Brush.Divider}">
+                            <Grid Margin="24,28,24,18" RowDefinitions="Auto,*">
+                                <StackPanel>
+                                    <Panel Height="150" Margin="0,0,0,16">
+                                        <Image x:Name="PreviewImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <fi:SymbolIcon x:Name="PreviewGlyph" FontSize="64" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.Accent}" />
+                                        <TextBlock x:Name="PreviewBig" FontSize="40" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                                                   IsVisible="False" />
+                                    </Panel>
+                                    <TextBlock x:Name="PreviewName" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+                                    <TextBlock x:Name="PreviewKind" FontSize="12" TextAlignment="Center" Margin="0,4,0,14"
+                                               Foreground="{DynamicResource Brush.TextSecondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Grid x:Name="PreviewProps" Grid.Row="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+                                    <Border Grid.ColumnSpan="2" Height="1" Background="{DynamicResource Brush.Divider}" Margin="0,0,0,10" />
+                                    <TextBlock Grid.Row="1" Text="Local" Margin="0,3,14,3" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    <TextBlock x:Name="PreviewPath" Grid.Row="1" Grid.Column="1" Margin="0,3" FontSize="12" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="2" Text="Tamanho" Margin="0,3,14,3" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    <TextBlock x:Name="PreviewSize" Grid.Row="2" Grid.Column="1" Margin="0,3" FontSize="12" />
+                                    <TextBlock Grid.Row="3" Text="Modificado" Margin="0,3,14,3" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    <TextBlock x:Name="PreviewModified" Grid.Row="3" Grid.Column="1" Margin="0,3" FontSize="12" />
+                                    <TextBlock Grid.Row="4" Text="Criado" Margin="0,3,14,3" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    <TextBlock x:Name="PreviewCreated" Grid.Row="4" Grid.Column="1" Margin="0,3" FontSize="12" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- ======================== rodapé -->
+                <Grid x:Name="Footer" Grid.Row="2" IsVisible="False" RowDefinitions="1,34">
+                    <Border Background="{DynamicResource Brush.Divider}" />
+                    <TextBlock x:Name="Hint" Grid.Row="1" Margin="20,0" FontSize="11.5" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                    <TextBlock x:Name="Timing" Grid.Row="1" Margin="20,0" FontSize="11.5" VerticalAlignment="Center" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

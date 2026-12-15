@@ -1,12 +1,9 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Threading.Tasks;
-using System.Windows.Media;
-using System.Windows.Threading;
-using SearchPC.App.Services;
+using Avalonia.Media;
+using Avalonia.Threading;
+using SearchPC.App.Platform;
 using SearchPC.Core.Indexing;
 using SearchPC.Core.Ntfs;
 using SearchPC.Core.Search;
@@ -18,7 +15,7 @@ public sealed class ResultItem : INotifyPropertyChanged
 {
     private readonly VolumeIndex _volume;
     private readonly int _slot;
-    private ImageSource? _icon;
+    private IImage? _icon;
     private bool _iconRequested, _metaRequested;
 
     public ResultItem(VolumeIndex volume, int slot, int index)
@@ -40,28 +37,27 @@ public sealed class ResultItem : INotifyPropertyChanged
     public string FullPath => _volume.GetFullPath(_slot);
     public long Size => _volume.Size(_slot);
     public long ModifiedFt => _volume.ModifiedTime(_slot);
-    public long CreatedFt => _volume.CreatedTime(_slot);
 
     public string SizeText { get { EnsureMetadata(); return IsDirectory ? "" : ShellActions.FormatSize(Size); } }
     public string ModifiedText { get { EnsureMetadata(); return ShellActions.FormatDate(ModifiedFt); } }
     public string Extension => IsDirectory ? "" : FileTypes.ExtensionOf(Name).ToString().ToLowerInvariant();
 
-    public ImageSource? Icon
+    public IImage? Icon
     {
         get
         {
             if (_icon == null)
             {
-                _icon = ShellIcons.ForType(Name, IsDirectory);
-                if (!IsDirectory && !_iconRequested && ShellIcons.HasOwnIcon(Name))
+                _icon = FileIcons.ForType(Name, IsDirectory);
+                if (!IsDirectory && !_iconRequested && FileIcons.HasOwnIcon(Name))
                 {
                     _iconRequested = true;
                     string path = FullPath;
-                    // ícone próprio (exe/lnk) carregado com prioridade baixa para não travar a rolagem
-                    Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+                    // ícone próprio (exe/lnk) carregado fora da thread de UI para não travar a rolagem
+                    Task.Run(() =>
                     {
-                        var own = ShellIcons.ForFile(path);
-                        if (own != null) { _icon = own; Raise(nameof(Icon)); }
+                        var own = FileIcons.ForFile(path);
+                        if (own != null) Dispatcher.UIThread.Post(() => { _icon = own; Raise(nameof(Icon)); }, DispatcherPriority.Background);
                     });
                 }
             }
@@ -80,8 +76,11 @@ public sealed class ResultItem : INotifyPropertyChanged
             var m = FileStat.Get(path);
             if (m == null) return;
             _volume.SetMetadata(_slot, m.Value.Size, m.Value.Modified, m.Value.Created);
-            Raise(nameof(SizeText));
-            Raise(nameof(ModifiedText));
+            Dispatcher.UIThread.Post(() =>
+            {
+                Raise(nameof(SizeText));
+                Raise(nameof(ModifiedText));
+            });
         });
     }
 
@@ -92,16 +91,15 @@ public sealed class ResultItem : INotifyPropertyChanged
 }
 
 /// <summary>
-/// Lista virtual para o ListView: expõe milhões de resultados sem criar milhões de objetos —
-/// o WPF só acessa o indexador das linhas visíveis.
+/// Lista virtual: expõe milhões de resultados sem criar milhões de objetos —
+/// o ListBox virtualizado só acessa o indexador das linhas visíveis.
 /// </summary>
-public sealed class ResultList : IList, INotifyCollectionChanged, INotifyPropertyChanged
+public sealed class ResultList : IList, IReadOnlyList<ResultItem>, INotifyCollectionChanged
 {
     private SearchResult _result = SearchResult.Empty;
     private readonly Dictionary<int, ResultItem> _cache = new();
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public SearchResult Result => _result;
 
@@ -110,8 +108,6 @@ public sealed class ResultList : IList, INotifyCollectionChanged, INotifyPropert
         _result = result;
         _cache.Clear();
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item[]"));
     }
 
     public ResultItem Get(int index)
@@ -125,7 +121,8 @@ public sealed class ResultList : IList, INotifyCollectionChanged, INotifyPropert
     }
 
     public int Count => _result.Count;
-    public object? this[int index] { get => Get(index); set => throw new NotSupportedException(); }
+    public ResultItem this[int index] => Get(index);
+    object? IList.this[int index] { get => Get(index); set => throw new NotSupportedException(); }
     public bool IsFixedSize => true;
     public bool IsReadOnly => true;
     public bool IsSynchronized => false;
@@ -139,10 +136,12 @@ public sealed class ResultList : IList, INotifyCollectionChanged, INotifyPropert
 
     public bool Contains(object? value) => IndexOf(value) >= 0;
 
-    public IEnumerator GetEnumerator()
+    public IEnumerator<ResultItem> GetEnumerator()
     {
         for (int i = 0; i < Count; i++) yield return Get(i);
     }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public void CopyTo(Array array, int index)
     {

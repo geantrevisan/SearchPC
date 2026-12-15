@@ -1,0 +1,206 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:fi="using:FluentIcons.Avalonia"
+        xmlns:c="using:SearchPC.App.Controls"
+        xmlns:vm="using:SearchPC.App.ViewModels"
+        xmlns:v="using:SearchPC.App.Views"
+        x:Class="SearchPC.App.Views.MainWindow"
+        Title="SearchPC" Width="1200" Height="740" MinWidth="680" MinHeight="420"
+        Icon="/Assets/app.ico"
+        WindowStartupLocation="CenterScreen"
+        Foreground="{DynamicResource Brush.TextPrimary}"
+        FontSize="13">
+
+    <Panel>
+        <!-- tinta sobre o efeito Mica/acrílico (ou fundo sólido quando não há efeito) -->
+        <Border x:Name="Backdrop" Background="{DynamicResource Brush.WindowBg}" />
+
+        <Grid x:Name="Root" RowDefinitions="44,*">
+            <!-- ======================= barra de título -->
+            <Grid x:Name="TitleBar" Background="Transparent" ColumnDefinitions="*,Auto">
+                <StackPanel x:Name="TitleContent" Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Image Source="/Assets/app.ico" Width="16" Height="16" />
+                    <TextBlock Text="SearchPC" Margin="12,0,0,0" FontSize="12" VerticalAlignment="Center" />
+                    <Border Margin="10,0,0,0" CornerRadius="4" Padding="7,2" VerticalAlignment="Center"
+                            Background="{DynamicResource Brush.SubtleHover}">
+                        <TextBlock x:Name="ModeBadgeText" FontSize="11" Foreground="{DynamicResource Brush.TextSecondary}" />
+                    </Border>
+                </StackPanel>
+                <Button x:Name="ThemeButton" Grid.Column="1" Classes="subtle" Margin="0,0,8,0" Padding="12,8"
+                        ToolTip.Tip="Alternar tema claro/escuro" Click="ThemeToggle_Click">
+                    <fi:SymbolIcon x:Name="ThemeIcon" Symbol="WeatherMoon" FontSize="16" />
+                </Button>
+            </Grid>
+
+            <!-- ======================= corpo -->
+            <Grid Grid.Row="1" ColumnDefinitions="72,*">
+                <!-- navegação lateral -->
+                <DockPanel Margin="8,2,8,12">
+                    <RadioButton x:Name="NavSettings" DockPanel.Dock="Bottom" GroupName="Nav" Classes="nav" Tag="Settings"
+                                 Content="Ajustes" IsCheckedChanged="Nav_Checked" ToolTip.Tip="Configurações (Ctrl+,)" />
+                    <StackPanel>
+                        <RadioButton x:Name="NavSearch" GroupName="Nav" Classes="nav" Tag="Search"
+                                     Content="Pesquisar" IsChecked="True" IsCheckedChanged="Nav_Checked" />
+                        <Button Classes="subtle" Width="56" Height="54" Margin="0,2" Padding="0" HorizontalContentAlignment="Center"
+                                Foreground="{DynamicResource Brush.TextSecondary}" Click="OpenSpotlight_Click"
+                                ToolTip.Tip="Pesquisa rápida estilo Spotlight">
+                            <StackPanel>
+                                <fi:SymbolIcon Symbol="Flash" FontSize="20" HorizontalAlignment="Center" />
+                                <TextBlock Text="Rápida" FontSize="10.5" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <RadioButton x:Name="NavHelp" GroupName="Nav" Classes="nav" Tag="BookQuestionMark"
+                                     Content="Sintaxe" IsCheckedChanged="Nav_Checked" ToolTip.Tip="Sintaxe de pesquisa (F1)" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- camada de conteúdo -->
+                <Border Grid.Column="1" CornerRadius="8,0,0,0" BorderThickness="1,1,0,0"
+                        Background="{DynamicResource Brush.LayerBg}" BorderBrush="{DynamicResource Brush.CardStroke}">
+                    <Panel>
+                        <!-- ============ PESQUISA -->
+                        <Grid x:Name="SearchView" Margin="22,18,22,12" RowDefinitions="Auto,Auto,*,Auto">
+
+                            <!-- caixa de pesquisa -->
+                            <Border x:Name="SearchCard" Height="50" CornerRadius="10" BorderThickness="1"
+                                    Background="{DynamicResource Brush.InputBg}" BorderBrush="{DynamicResource Brush.ControlStroke}">
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
+                                    <fi:SymbolIcon Symbol="Search" FontSize="18" Margin="18,0,12,0" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    <TextBox x:Name="SearchBox" Grid.Column="1" Classes="bare" FontSize="16"
+                                             PlaceholderText="Pesquisar arquivos e pastas…" />
+                                    <Button x:Name="ClearButton" Grid.Column="2" Classes="subtle" IsVisible="False"
+                                            ToolTip.Tip="Limpar (Esc)" Click="Clear_Click">
+                                        <fi:SymbolIcon Symbol="Dismiss" FontSize="12" />
+                                    </Button>
+                                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="4,0">
+                                        <ToggleButton x:Name="MatchCaseToggle" Classes="option" Content="Aa"
+                                                      ToolTip.Tip="Diferenciar maiúsculas (Ctrl+I)" Click="Option_Click" />
+                                        <ToggleButton x:Name="WholeWordToggle" Classes="option"
+                                                      ToolTip.Tip="Palavra inteira (Ctrl+B)" Click="Option_Click">
+                                            <TextBlock Text="ab" TextDecorations="Underline" />
+                                        </ToggleButton>
+                                        <ToggleButton x:Name="DiacriticsToggle" Classes="option" Content="á"
+                                                      ToolTip.Tip="Diferenciar acentos (Ctrl+M)" Click="Option_Click" />
+                                        <ToggleButton x:Name="MatchPathToggle" Classes="option"
+                                                      ToolTip.Tip="Procurar no caminho completo (Ctrl+U)" Click="Option_Click">
+                                            <fi:SymbolIcon Symbol="FolderOpen" FontSize="15" />
+                                        </ToggleButton>
+                                        <ToggleButton x:Name="RegexToggle" Classes="option" Content=".*"
+                                                      ToolTip.Tip="Expressão regular (Ctrl+R)" Click="Option_Click" />
+                                    </StackPanel>
+                                    <Border Grid.Column="4" Width="1" Margin="4,13" Background="{DynamicResource Brush.Divider}" />
+                                    <Button x:Name="BookmarkButton" Grid.Column="5" Classes="subtle" Margin="4,0,0,0"
+                                            ToolTip.Tip="Favoritos (Ctrl+D adiciona)" Click="Bookmarks_Click">
+                                        <fi:SymbolIcon Symbol="Star" FontSize="17" />
+                                    </Button>
+                                    <Button x:Name="MoreButton" Grid.Column="6" Classes="subtle" Margin="0,0,8,0"
+                                            ToolTip.Tip="Mais opções" Click="More_Click">
+                                        <fi:SymbolIcon Symbol="MoreHorizontal" FontSize="17" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- filtros -->
+                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,14,0,12">
+                                <StackPanel x:Name="FilterChips" Orientation="Horizontal" />
+                            </ScrollViewer>
+
+                            <!-- resultados -->
+                            <Border Grid.Row="2" Classes="card" Padding="0,2,0,4">
+                                <Grid RowDefinitions="Auto,*">
+                                    <!-- cabeçalho das colunas (clique ordena, arraste a borda para redimensionar) -->
+                                    <c:ColumnsPanel x:Name="Header" Margin="4,0,4,2" Height="34" />
+
+                                    <ListBox x:Name="Results" Grid.Row="1" Classes="results" SelectionMode="Multiple"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <VirtualizingStackPanel />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ResultItem">
+                                                <c:ColumnsPanel Background="Transparent">
+                                                    <Grid ColumnDefinitions="Auto,*" Margin="8,0,8,0" VerticalAlignment="Center" ClipToBounds="True">
+                                                        <Image Source="{Binding Icon}" Width="16" Height="16" Margin="0,0,10,0" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Folder}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                               Margin="8,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                    <TextBlock Text="{Binding SizeText}" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Margin="8,0,14,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                    <TextBlock Text="{Binding Extension}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                               Margin="8,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                    <TextBlock Text="{Binding ModifiedText}" VerticalAlignment="Center"
+                                                               Margin="8,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                </c:ColumnsPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu x:Name="ResultsMenu">
+                                                <MenuItem Header="Abrir" FontWeight="SemiBold" InputGesture="Enter" Click="Open_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Open" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem x:Name="OpenWithItem" Header="Abrir com…" Click="OpenWith_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="AppsList" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem x:Name="RevealItem" Header="Mostrar na pasta" InputGesture="Ctrl+Enter" Click="Reveal_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="FolderArrowRight" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <Separator />
+                                                <MenuItem Header="Copiar" InputGesture="Ctrl+C" Click="CopyFiles_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Copy" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="Copiar caminho completo" InputGesture="Ctrl+Shift+C" Click="CopyPath_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Link" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Header="Copiar nome" Click="CopyName_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Rename" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <Separator />
+                                                <MenuItem Header="Pesquisar nesta pasta" Click="SearchInFolder_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Search" /></MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem x:Name="PropertiesItem" Header="Propriedades" InputGesture="Alt+Enter" Click="Properties_Click">
+                                                    <MenuItem.Icon><fi:SymbolIcon Symbol="Info" /></MenuItem.Icon>
+                                                </MenuItem>
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
+                                    </ListBox>
+
+                                    <!-- estado vazio -->
+                                    <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                IsVisible="False" IsHitTestVisible="False" Margin="0,30,0,0">
+                                        <fi:SymbolIcon x:Name="EmptyGlyph" Symbol="Search" FontSize="44" HorizontalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <TextBlock x:Name="EmptyTitle" Text="Nenhum resultado" FontSize="17" FontWeight="SemiBold"
+                                                   Margin="0,14,0,6" HorizontalAlignment="Center" />
+                                        <TextBlock x:Name="EmptyHint" Classes="caption" TextAlignment="Center" MaxWidth="420" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- barra de status -->
+                            <Grid Grid.Row="3" Margin="4,10,4,0" ColumnDefinitions="Auto,*,Auto">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="CountText" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="TimingText" Margin="10,0,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <ProgressBar x:Name="BusyBar" Width="90" MinWidth="0" IsIndeterminate="True" IsVisible="False"
+                                                 Margin="0,0,12,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StatusText" Foreground="{DynamicResource Brush.TextSecondary}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="620" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+
+                        <!-- ============ CONFIGURAÇÕES / SINTAXE (criadas sob demanda) -->
+                        <ContentControl x:Name="PageHost" IsVisible="False" />
+                    </Panel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Panel>
+</Window>

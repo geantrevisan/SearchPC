@@ -112,6 +112,8 @@ public static class UpdateService
                 string url = a.GetProperty("browser_download_url").GetString() ?? "";
                 long size = a.TryGetProperty("size", out var s) ? s.GetInt64() : 0;
                 if (!IsGitHubUrl(url)) continue;
+                // Linux/macOS: a atualização é feita pelo pacote da página de releases (sem instalação automática)
+                if (!OperatingSystem.IsWindows() && !name.StartsWith("SHA256SUMS", StringComparison.OrdinalIgnoreCase)) continue;
 
                 if (name.StartsWith("SHA256SUMS", StringComparison.OrdinalIgnoreCase))
                     info.ChecksumsUrl = url;

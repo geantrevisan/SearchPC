@@ -8,6 +8,19 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.1.0 — em desenvolvimento
+
+### Linux e macOS
+- **O SearchPC agora roda em Linux e macOS**, além do Windows: a interface foi refeita em **Avalonia**, com o mesmo visual (tema claro/escuro, cor de destaque, Mica/vidro onde o sistema permite).
+- **Linux**: pacote `.tar.gz` com `install.sh` (sem `sudo`), atalho no menu, ícone na bandeja e atalho global no X11. No Wayland, use um atalho do sistema para `searchpc --spotlight`.
+- **macOS**: `SearchPC.app` para Apple Silicon e Intel, na barra de menus, com atalho global (`Option+Espaço`) e `Cmd` no lugar de `Ctrl`.
+- Pesquisa diferencia maiúsculas no nome dos arquivos quando o sistema de arquivos também diferencia (Linux).
+
+### Indexação
+- **Dá para pesquisar enquanto indexa**: na primeira varredura os resultados aparecem em segundos, sem esperar o disco inteiro.
+- Varredura mais rápida: as pastas são lidas continuamente por várias threads, sem esperar a pasta mais lenta de cada lote.
+- No Linux, sistemas de arquivos virtuais, de rede, FUSE e os discos do Windows no WSL (`/mnt/c`) não são varridos.
+
 ## 1.0.1 — 26/11/2026
 
 ### Indexação

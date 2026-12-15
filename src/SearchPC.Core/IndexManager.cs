@@ -31,6 +31,8 @@ public sealed class IndexManager : IDisposable
 
     public IndexManager(AppSettings settings) => _settings = settings;
 
+    private List<string> _excluded = new();
+
     public static bool CheckElevated()
     {
         if (!OperatingSystem.IsWindows()) return false;
@@ -58,6 +60,7 @@ public sealed class IndexManager : IDisposable
             Report("*", "Índice salvo inválido, reindexando: " + ex.Message);
         }
 
+        _excluded = _settings.ExcludedFoldersEffective();
         var drives = _settings.GetDrives().ToList();
         // remove unidades que não existem mais
         foreach (var v in Index.Volumes)
@@ -164,51 +167,90 @@ public sealed class IndexManager : IDisposable
             // índice salvo já está publicado e pesquisável: monitora desde já e só aplica as diferenças
             vol = cached;
             StartWatcher(vol);
-            lock (_reconciling)
-            {
-                // já existe uma verificação em andamento: ela repete a passada ao terminar
-                if (!_reconciling.Add(root)) { _rerun.Add(root); return; }
-            }
-            try
-            {
-                int n = 0;
-                bool again;
-                do
-                {
-                    Report(root, $"Verificando mudanças em {root}…");
-                    n += DirectoryScanner.Reconcile(vol, _settings.ExcludedFolders, ct,
-                        new Progress<int>(d => Report(root, $"Verificando mudanças em {root}… {d:N0} pastas")));
-                    lock (_reconciling) again = _rerun.Remove(root);
-                } while (again);
-                if (n > 0) Index.NotifyChanged();
-                Report(root, $"{root}: {n:N0} mudanças em {sw.Elapsed.TotalSeconds:0.0} s");
-            }
-            finally { lock (_reconciling) _reconciling.Remove(root); }
+            ReconcileVolume(vol);
         }
         else
         {
             Report(root, $"Varrendo {root}…");
-            vol = DirectoryScanner.Scan(root, _settings.ExcludedFolders, ct,
-                new Progress<int>(n => Report(root, $"Varrendo {root}… {n:N0}")));
-            vol.MetadataComplete = true;
-            Index.SetVolume(vol);
+            // o volume é publicado vazio e vai sendo preenchido: dá para pesquisar enquanto indexa
+            long lastNotify = 0;
+            vol = DirectoryScanner.Scan(root, _excluded, ct,
+                new Progress<int>(n =>
+                {
+                    Report(root, $"Varrendo {root}… {n:N0}");
+                    long now = Environment.TickCount64;
+                    if (now - lastNotify < 1000) return;
+                    lastNotify = now;
+                    Index.NotifyChanged();
+                }),
+                published: v => Index.SetVolume(v));
+            Index.SetVolume(vol); // reordena com tudo
             Report(root, $"{root}: {vol.LiveCount:N0} itens em {sw.Elapsed.TotalSeconds:0.0} s");
             StartWatcher(vol);
         }
         Report(root, null);
     }
 
-    private void StartWatcher(VolumeIndex vol)
+    /// <summary>Compara o volume com o disco e aplica só as diferenças (uma passada por vez por volume).</summary>
+    private void ReconcileVolume(VolumeIndex vol)
     {
+        string root = vol.Root;
+        lock (_reconciling)
+        {
+            // já existe uma verificação em andamento: ela repete a passada ao terminar
+            if (!_reconciling.Add(root)) { _rerun.Add(root); return; }
+        }
         try
         {
-            var watcher = new ScanWatcher(Index, vol, _settings.ExcludedFolders);
-            watcher.RescanRequired += v => Task.Run(() =>
+            var sw = Stopwatch.StartNew();
+            int n = 0;
+            bool again;
+            do
+            {
+                Report(root, $"Verificando mudanças em {root}…");
+                n += DirectoryScanner.Reconcile(vol, _excluded, _cts.Token,
+                    new Progress<int>(d => Report(root, $"Verificando mudanças em {root}… {d:N0} pastas")));
+                lock (_reconciling) again = _rerun.Remove(root);
+            } while (again);
+            if (n > 0) Index.NotifyChanged();
+            Report(root, $"{root}: {n:N0} mudanças em {sw.Elapsed.TotalSeconds:0.0} s");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Report(root, $"Falha ao verificar {root}: {ex.Message}"); }
+        finally
+        {
+            lock (_reconciling) _reconciling.Remove(root);
+            Report(root, null);
+        }
+    }
+
+    /// <summary>
+    /// Windows/macOS: FileSystemWatcher recursivo (no macOS usa FSEvents, barato).
+    /// Linux: o inotify precisa de uma "watch" por pasta e estoura o limite em discos grandes,
+    /// então o volume é conferido periodicamente (só as diferenças, em segundo plano).
+    /// </summary>
+    private void StartWatcher(VolumeIndex vol)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            var timer = new Timer(_ => ReconcileVolume(vol), null, LinuxRecheck, LinuxRecheck);
+            lock (_monitors) _monitors.Add(timer);
+            return;
+        }
+        try
+        {
+            var watcher = new ScanWatcher(Index, vol, _excluded);
+            watcher.RescanRequired += v => Task.Run(async () =>
             {
                 lock (_monitors) { if (!_monitors.Remove(watcher)) return; }
                 watcher.Dispose();
                 // buffer do watcher estourou: confere o volume no lugar em vez de reindexar do zero
-                try { IndexByScan(v.Root, v); } catch (Exception e) { Report(v.Root, e.Message); }
+                // (no máximo uma vez por minuto, para não entrar em laço com muita atividade em disco)
+                var wait = TimeSpan.FromMinutes(1) - (DateTime.UtcNow - _lastWatcherReset);
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, _cts.Token).ConfigureAwait(false);
+                _lastWatcherReset = DateTime.UtcNow;
+                StartWatcher(v);
+                ReconcileVolume(v);
             });
             lock (_monitors) _monitors.Add(watcher);
             watcher.Start();
@@ -218,6 +260,9 @@ public sealed class IndexManager : IDisposable
             Report(vol.Root, $"Não foi possível monitorar {vol.Root}: {ex.Message}");
         }
     }
+
+    private static readonly TimeSpan LinuxRecheck = TimeSpan.FromMinutes(10);
+    private DateTime _lastWatcherReset = DateTime.MinValue;
 
     /// <summary>Descarta o índice e reindexa tudo.</summary>
     public Task RebuildAsync()
