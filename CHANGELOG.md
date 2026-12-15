@@ -8,6 +8,13 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.1.2 — 15/12/2026
+
+### Visual
+- **Mais transparência**: a janela principal agora mostra de fato o efeito Mica/acrílico (antes um fundo opaco podia ficar por cima), com véu e camadas mais leves.
+- Pesquisa rápida com vidro mais transparente.
+- Notificações com vidro acrílico e cantos arredondados do sistema (Windows 11 e macOS).
+
 ## 1.1.1 — 15/12/2026
 
 ### Correções
