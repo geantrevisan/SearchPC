@@ -8,6 +8,12 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.1.1 — 15/12/2026
+
+### Correções
+- As notificações voltam a aparecer no canto da tela, em vez de surgirem soltas no topo.
+- No Windows, o botão de tema da barra de título não fica mais colado nos botões de minimizar, maximizar e fechar.
+
 ## 1.1.0 — 14/12/2026
 
 ### Linux e macOS

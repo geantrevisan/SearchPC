@@ -132,20 +132,31 @@ public static class Toast
 
             var timer = DispatcherTimer.RunOnce(() => win.Close(), TimeSpan.FromSeconds(warning ? 9 : 6));
             win.Closed += (_, _) => { timer.Dispose(); if (_current == win) _current = null; };
-            win.Opened += (_, _) =>
-            {
-                var screen = win.Screens.Primary ?? win.Screens.All.FirstOrDefault();
-                if (screen == null) return;
-                var area = screen.WorkingArea;
-                double scale = screen.Scaling;
-                var size = PixelSize.FromSize(win.Bounds.Size, scale);
-                // canto inferior direito (no macOS a barra de menus fica em cima: canto superior direito)
-                int x = area.Right - size.Width - (int)(16 * scale);
-                int y = OperatingSystem.IsMacOS() ? area.Y + (int)(16 * scale) : area.Bottom - size.Height - (int)(16 * scale);
-                win.Position = new PixelPoint(x, y);
-            };
+
+            // Posiciona ANTES de mostrar (senão o Windows abre a janela no topo da tela e só depois ela
+            // "pula" para o canto) e reposiciona quando a altura real é conhecida, mantendo o canto ancorado.
+            win.WindowStartupLocation = WindowStartupLocation.Manual;
+            card.Measure(new Size(win.Width, double.PositiveInfinity));
+            PlaceToast(win, card.DesiredSize.Height);
+            win.Opened += (_, _) => PlaceToast(win, win.Bounds.Height);
+            win.SizeChanged += (_, e) => PlaceToast(win, e.NewSize.Height);
             _current = win;
             win.Show();
         });
+    }
+
+    /// <summary>Canto inferior direito da área de trabalho (no macOS, superior direito, abaixo da barra de menus).</summary>
+    private static void PlaceToast(Window win, double height)
+    {
+        var screen = win.Screens.Primary ?? win.Screens.All.FirstOrDefault();
+        if (screen == null || height <= 0) return;
+        var area = screen.WorkingArea;
+        double scale = screen.Scaling;
+        int w = (int)Math.Ceiling(win.Width * scale);
+        int h = (int)Math.Ceiling(height * scale);
+        int margin = (int)(16 * scale);
+        int x = area.Right - w - margin;
+        int y = OperatingSystem.IsMacOS() ? area.Y + margin : area.Bottom - h - margin;
+        win.Position = new PixelPoint(x, y);
     }
 }
