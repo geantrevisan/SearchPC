@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=SearchPC
+GenericName=Pesquisa de arquivos
+Comment=Pesquisa instantânea de arquivos (estilo Everything + Spotlight)
+Exec=@EXEC@ %U
+Icon=searchpc
+Terminal=false
+Categories=Utility;FileTools;System;
+Keywords=search;find;files;pesquisa;arquivos;everything;spotlight;
+StartupWMClass=SearchPC
+Actions=Spotlight;Settings;
+
+[Desktop Action Spotlight]
+Name=Pesquisa rápida
+Exec=@EXEC@ --spotlight
+
+[Desktop Action Settings]
+Name=Configurações
+Exec=@EXEC@ --settings

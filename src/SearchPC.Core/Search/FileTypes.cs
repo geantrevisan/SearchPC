@@ -30,7 +30,7 @@ public static class FileTypes
     private static readonly HashSet<string> DocumentSet = new(Document.Except(SourceCode), StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> ArchiveSet = new(Archive, StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> CodeSet = new(SourceCode, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> AppSet = new(new[] { "exe", "lnk", "appref-ms", "msc", "cpl" }, StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> AppSet = new(new[] { "exe", "lnk", "appref-ms", "msc", "cpl", "desktop", "appimage", "flatpakref" }, StringComparer.OrdinalIgnoreCase);
 
     public static string[]? Macro(string name) => name.ToLowerInvariant() switch
     {
@@ -53,7 +53,8 @@ public static class FileTypes
 
     public static FileCategory Categorize(string name, bool isDirectory)
     {
-        if (isDirectory) return FileCategory.Folder;
+        // pacotes de aplicativo do macOS são pastas "Nome.app"
+        if (isDirectory) return name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? FileCategory.Application : FileCategory.Folder;
         string ext = ExtensionOf(name).ToString();
         if (ext.Length == 0) return FileCategory.Other;
         if (AppSet.Contains(ext)) return FileCategory.Application;

@@ -1,61 +1,63 @@
-using System;
-using System.Diagnostics;
-using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using SearchPC.App.Controls;
+using SearchPC.App.Platform;
 using SearchPC.App.Services;
-using SearchPC.Core;
 
 namespace SearchPC.App.Views;
 
-/// <summary>Base das janelas de diálogo no tema do app (barra de título clara/escura, cantos arredondados).</summary>
+/// <summary>Base das janelas de diálogo no tema do app.</summary>
 public abstract class ThemedDialog : Window
 {
     protected ThemedDialog()
     {
-        SetResourceReference(BackgroundProperty, "Brush.WindowBg");
-        SetResourceReference(ForegroundProperty, "Brush.TextPrimary");
-        FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
+        this.BindResource(BackgroundProperty, "Brush.WindowBg");
+        this.BindResource(ForegroundProperty, "Brush.TextPrimary");
         FontSize = 13;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        ResizeMode = ResizeMode.CanResizeWithGrip;
-        try { Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/app.ico")); } catch { }
-        SourceInitialized += (_, _) => WindowEffects.Apply(this, BackdropKind.Solid, ThemeManager.IsDark);
+        try { Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SearchPC/Assets/app.ico"))); } catch { }
     }
 
-    protected static Border NotesCard(string markdown)
+    protected static Border NotesCard(string markdown) => new Border
     {
-        var card = new Border
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(10),
+        Padding = new Thickness(18, 14, 6, 6),
+        Child = MarkdownView.Create(markdown),
+    }.BindResource(Border.BackgroundProperty, "Brush.CardBg").BindResource(Border.BorderBrushProperty, "Brush.CardStroke");
+
+    protected static TextBlock Caption(string text) =>
+        new TextBlock { Text = text, Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap }
+            .BindResource(TextBlock.ForegroundProperty, "Brush.TextSecondary");
+
+    protected static Button AccentButton(string text) =>
+        new() { Content = text, Padding = new Thickness(18, 7), IsDefault = true, Classes = { "accent" } };
+
+    protected static DockPanel Layout(Control title, Control subtitle, Control buttons, Control body, params Control[] bottom)
+    {
+        var root = new DockPanel { Margin = new Thickness(24, 20) };
+        DockPanel.SetDock(title, Dock.Top);
+        DockPanel.SetDock(subtitle, Dock.Top);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(title);
+        root.Children.Add(subtitle);
+        root.Children.Add(buttons);
+        foreach (var b in bottom)
         {
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(18, 14, 10, 6),
-            Child = MarkdownView.Create(markdown),
-        };
-        card.SetResourceReference(Border.BackgroundProperty, "Brush.CardBg");
-        card.SetResourceReference(Border.BorderBrushProperty, "Brush.CardStroke");
-        return card;
+            DockPanel.SetDock(b, Dock.Bottom);
+            root.Children.Add(b);
+        }
+        root.Children.Add(body);
+        return root;
     }
 
-    protected static TextBlock Caption(string text)
+    protected static StackPanel ButtonRow(params Control[] buttons)
     {
-        var t = new TextBlock { Text = text, Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextSecondary");
-        return t;
-    }
-
-    protected static Button AccentButton(string text)
-    {
-        var b = new Button { Content = text, Padding = new Thickness(18, 7, 18, 7), IsDefault = true };
-        if (Application.Current.TryFindResource("AccentButton") is Style s) b.Style = s;
-        return b;
-    }
-
-    protected static void OpenUrl(string url)
-    {
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Error("Abrir " + url, ex); }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Spacing = 8 };
+        foreach (var b in buttons) row.Children.Add(b);
+        return row;
     }
 }
 
@@ -85,56 +87,38 @@ public sealed class UpdateWindow : ThemedDialog
         MinHeight = 320;
         Topmost = true;
 
-        var title = new TextBlock { Text = $"SearchPC {info.VersionText} está disponível", FontSize = 20, FontWeight = FontWeights.SemiBold };
+        var title = new TextBlock { Text = $"SearchPC {info.VersionText} está disponível", FontSize = 20, FontWeight = FontWeight.SemiBold };
         var subtitle = Caption($"Você está usando a versão {UpdateService.Format(UpdateService.CurrentVersion)}." +
-                               (info.AssetUrl == null ? " Esta versão precisa ser baixada pela página de releases." : ""));
+                               (info.AssetUrl == null ? " Esta versão é baixada pela página de releases." : ""));
         var notes = NotesCard(string.IsNullOrWhiteSpace(info.Notes) ? "(sem notas para esta versão)" : info.Notes);
 
-        _progress = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 14, 0, 0), Visibility = Visibility.Collapsed };
-        _status = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
-        _status.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextSecondary");
+        _progress = new ProgressBar { Height = 4, MinHeight = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 14, 0, 0), IsVisible = false };
+        _status = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap }.BindResource(TextBlock.ForegroundProperty, "Brush.TextSecondary");
 
         _install = AccentButton(info.AssetUrl != null ? "Atualizar agora" : "Abrir página da versão");
-        _skip = new Button { Content = "Pular esta versão", Margin = new Thickness(0, 0, 8, 0) };
-        var later = new Button { Content = "Depois", Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
+        _skip = new Button { Content = "Pular esta versão" };
+        var later = new Button { Content = "Depois", IsCancel = true };
 
         _install.Click += (_, _) => Install();
         _skip.Click += (_, _) => { Skipped = true; Close(); };
         later.Click += (_, _) => Close();
         Closing += (_, _) => { if (_cts is { IsCancellationRequested: false }) _cts.Cancel(); };
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-        buttons.Children.Add(_skip);
-        buttons.Children.Add(later);
-        buttons.Children.Add(_install);
-
-        var root = new DockPanel { Margin = new Thickness(24, 20, 24, 20) };
-        DockPanel.SetDock(title, Dock.Top);
-        DockPanel.SetDock(subtitle, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        DockPanel.SetDock(_status, Dock.Bottom);
-        DockPanel.SetDock(_progress, Dock.Bottom);
-        root.Children.Add(title);
-        root.Children.Add(subtitle);
-        root.Children.Add(buttons);
-        root.Children.Add(_status);
-        root.Children.Add(_progress);
-        root.Children.Add(notes);
-        Content = root;
+        Content = Layout(title, subtitle, ButtonRow(_skip, later, _install), notes, _status, _progress);
     }
 
     private async void Install()
     {
         if (_info.AssetUrl == null)
         {
-            OpenUrl(_info.PageUrl);
+            ShellActions.OpenUrl(_info.PageUrl);
             Close();
             return;
         }
 
         _install.IsEnabled = false;
         _skip.IsEnabled = false;
-        _progress.Visibility = Visibility.Visible;
+        _progress.IsVisible = true;
         _progress.IsIndeterminate = _info.AssetSize <= 0;
         _status.Text = "Baixando…";
         _cts = new CancellationTokenSource();
@@ -167,7 +151,7 @@ public sealed class UpdateWindow : ThemedDialog
         {
             Log.Error("Atualização", ex);
             _status.Text = "Não foi possível atualizar: " + ex.Message;
-            _progress.Visibility = Visibility.Collapsed;
+            _progress.IsVisible = false;
             _install.IsEnabled = true;
             _skip.IsEnabled = true;
         }
@@ -190,7 +174,7 @@ public sealed class WhatsNewWindow : ThemedDialog
         {
             Text = justUpdated ? $"O SearchPC foi atualizado para a versão {version}" : "Novidades",
             FontSize = 20,
-            FontWeight = FontWeights.SemiBold,
+            FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         };
         var subtitle = Caption(justUpdated ? "Veja o que mudou." : $"Você está usando a versão {version}.");
@@ -198,24 +182,11 @@ public sealed class WhatsNewWindow : ThemedDialog
         var notes = NotesCard(body.Length > 0 ? body : "As notas desta versão não estão disponíveis.");
 
         var all = new Button { Content = "Todas as versões no GitHub" };
-        all.Click += (_, _) => OpenUrl(UpdateService.ReleasesPage);
+        all.Click += (_, _) => ShellActions.OpenUrl(UpdateService.ReleasesPage);
         var close = AccentButton("Fechar");
         close.IsCancel = true;
-        close.Margin = new Thickness(8, 0, 0, 0);
         close.Click += (_, _) => Close();
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-        buttons.Children.Add(all);
-        buttons.Children.Add(close);
-
-        var root = new DockPanel { Margin = new Thickness(24, 20, 24, 20) };
-        DockPanel.SetDock(title, Dock.Top);
-        DockPanel.SetDock(subtitle, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        root.Children.Add(title);
-        root.Children.Add(subtitle);
-        root.Children.Add(buttons);
-        root.Children.Add(notes);
-        Content = root;
+        Content = Layout(title, subtitle, ButtonRow(all, close), notes);
     }
 }

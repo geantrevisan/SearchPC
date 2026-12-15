@@ -1,0 +1,247 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:fi="using:FluentIcons.Avalonia"
+        xmlns:c="using:SearchPC.App.Controls">
+
+    <!-- ===================================================================== paleta (claro/escuro) -->
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Brush.WindowBg" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#80FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.CardBg" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.CardStroke" Color="#0F000000" />
+                    <SolidColorBrush x:Key="Brush.ControlStroke" Color="#1F000000" />
+                    <SolidColorBrush x:Key="Brush.InputBg" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.SubtleHover" Color="#0A000000" />
+                    <SolidColorBrush x:Key="Brush.SubtlePressed" Color="#06000000" />
+                    <SolidColorBrush x:Key="Brush.TextPrimary" Color="#E4000000" />
+                    <SolidColorBrush x:Key="Brush.TextSecondary" Color="#9E000000" />
+                    <SolidColorBrush x:Key="Brush.TextTertiary" Color="#72000000" />
+                    <SolidColorBrush x:Key="Brush.Divider" Color="#14000000" />
+                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#66F3F3F3" />
+                    <SolidColorBrush x:Key="Brush.SpotSolid" Color="#F7F6F6F8" />
+                    <SolidColorBrush x:Key="Brush.Selection" Color="#14000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="Brush.WindowBg" Color="#202020" />
+                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#4C3A3A3A" />
+                    <SolidColorBrush x:Key="Brush.CardBg" Color="#0DFFFFFF" />
+                    <SolidColorBrush x:Key="Brush.CardStroke" Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.ControlStroke" Color="#18FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.InputBg" Color="#0BFFFFFF" />
+                    <SolidColorBrush x:Key="Brush.SubtleHover" Color="#0FFFFFFF" />
+                    <SolidColorBrush x:Key="Brush.SubtlePressed" Color="#0AFFFFFF" />
+                    <SolidColorBrush x:Key="Brush.TextPrimary" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="Brush.TextSecondary" Color="#C5FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.TextTertiary" Color="#87FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.Divider" Color="#15FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#73202020" />
+                    <SolidColorBrush x:Key="Brush.SpotSolid" Color="#F5252528" />
+                    <SolidColorBrush x:Key="Brush.Selection" Color="#18FFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- trocados em tempo real pelo ThemeManager conforme a cor de destaque -->
+            <SolidColorBrush x:Key="Brush.Accent" Color="#2B6DE8" />
+            <SolidColorBrush x:Key="Brush.AccentSubtle" Color="#302B6DE8" />
+            <SolidColorBrush x:Key="Brush.OnAccent" Color="White" />
+            <x:Double x:Key="RowHeight">36</x:Double>
+            <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- ===================================================================== texto -->
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.section">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="2,26,0,8" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="SelectableTextBlock.caption">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- ===================================================================== cartões -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource Brush.CardBg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.CardStroke}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <!-- ===================================================================== botões -->
+    <Style Selector="Button.subtle">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="9,7" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.subtle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtleHover}" />
+    </Style>
+    <Style Selector="Button.subtle:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtlePressed}" />
+    </Style>
+
+    <!-- opções dentro da caixa de pesquisa (Aa · ab · á · caminho · .*) -->
+    <Style Selector="ToggleButton.option">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="1,0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+    </Style>
+    <Style Selector="ToggleButton.option:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtleHover}" />
+    </Style>
+    <Style Selector="ToggleButton.option:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Brush.AccentSubtle}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+    </Style>
+
+    <!-- chips de filtro / categorias -->
+    <Style Selector=":is(ToggleButton).chip">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Bd" CornerRadius="15" Padding="13,6" BorderThickness="1"
+                        Background="{DynamicResource Brush.CardBg}" BorderBrush="{DynamicResource Brush.ControlStroke}">
+                    <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector=":is(ToggleButton).chip:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtleHover}" />
+    </Style>
+    <Style Selector=":is(ToggleButton).chip:checked /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource Brush.Accent}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+    </Style>
+    <Style Selector=":is(ToggleButton).chip:checked">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.OnAccent}" />
+    </Style>
+
+    <!-- navegação lateral -->
+    <Style Selector="RadioButton.nav">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="Transparent" Width="56" Height="54" Margin="0,2">
+                    <Border Name="Bg" CornerRadius="6" />
+                    <Border Name="Pill" Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left"
+                            Background="{DynamicResource Brush.Accent}" IsVisible="False" />
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <fi:SymbolIcon Symbol="{TemplateBinding Tag, Converter={x:Static c:Converters.ToSymbol}}" FontSize="20" HorizontalAlignment="Center"
+                                       Foreground="{TemplateBinding Foreground}" />
+                        <TextBlock Text="{TemplateBinding Content}" FontSize="10.5" Margin="0,3,0,0" HorizontalAlignment="Center"
+                                   Foreground="{TemplateBinding Foreground}" />
+                    </StackPanel>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="RadioButton.nav:pointerover /template/ Border#Bg">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtleHover}" />
+    </Style>
+    <Style Selector="RadioButton.nav:checked /template/ Border#Bg">
+        <Setter Property="Background" Value="{DynamicResource Brush.SubtleHover}" />
+    </Style>
+    <Style Selector="RadioButton.nav:checked /template/ Border#Pill">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="RadioButton.nav:checked">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}" />
+    </Style>
+
+    <!-- cores de destaque -->
+    <Style Selector="RadioButton.swatch">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Width="34" Height="34" Background="Transparent">
+                    <Border Name="Ring" CornerRadius="17" BorderThickness="2" BorderBrush="Transparent" />
+                    <Border CornerRadius="13" Margin="4" Background="{TemplateBinding Background}" />
+                    <fi:SymbolIcon Name="Check" Symbol="Checkmark" FontSize="14" Foreground="White" IsVisible="False"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,8,6" />
+    </Style>
+    <Style Selector="RadioButton.swatch:pointerover /template/ Border#Ring">
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.ControlStroke}" />
+    </Style>
+    <Style Selector="RadioButton.swatch:checked /template/ Border#Ring">
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.TextPrimary}" />
+    </Style>
+    <Style Selector="RadioButton.swatch:checked /template/ fi|SymbolIcon#Check">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+
+    <!-- caixa de texto "sem moldura" (a moldura é o cartão em volta) -->
+    <Style Selector="TextBox.bare">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBox.bare:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <!-- ===================================================================== linha de configuração -->
+    <Style Selector="c|SettingRow">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Classes="card" Padding="16,12" Margin="0,0,0,3" MinHeight="66">
+                    <Grid ColumnDefinitions="40,*,Auto">
+                        <fi:SymbolIcon Symbol="{TemplateBinding Icon}" FontSize="20" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{TemplateBinding Title}" FontSize="14" TextWrapping="Wrap" />
+                            <TextBlock Text="{TemplateBinding Description}" Classes="caption"
+                                       IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="2" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <!-- ===================================================================== listas -->
+    <Style Selector="ListBox.results">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4,2" />
+    </Style>
+    <Style Selector="ListBox.results ListBoxItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="{DynamicResource RowHeight}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Margin" Value="0" />
+    </Style>
+</Styles>

@@ -15,52 +15,138 @@ on:
 permissions:
   contents: write
 
+env:
+  VERSION: ${{ github.event.inputs.version || '' }}
+
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
       - name: Versão
-        id: ver
         shell: pwsh
         run: |
-          $v = if ("${{ github.event.inputs.version }}") { "${{ github.event.inputs.version }}" } else { "${{ github.ref_name }}".TrimStart("v") }
-          "version=$v" >> $env:GITHUB_OUTPUT
+          $v = if ($env:VERSION) { $env:VERSION } else { "${{ github.ref_name }}".TrimStart("v") }
+          "VERSION=$v" >> $env:GITHUB_ENV
 
       - name: Testes
         run: dotnet test tests/SearchPC.Tests -c Release --filter "FullyQualifiedName!~Performance"
 
       - name: Publicar (self-contained, arquivo único)
-        run: dotnet publish src/SearchPC.App/SearchPC.App.csproj -c Release -r win-x64 -p:Version=${{ steps.ver.outputs.version }} -p:DebugType=none -o publish/win-x64
+        run: dotnet publish src/SearchPC.App/SearchPC.App.csproj -c Release -r win-x64 -p:Version=${{ env.VERSION }} -p:DebugType=none -o publish/win-x64
 
       - name: ZIP portátil
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path publish/win-x64/* -DestinationPath "dist/SearchPC-${{ steps.ver.outputs.version }}-win-x64-portable.zip"
+          Compress-Archive -Path publish/win-x64/* -DestinationPath "dist/SearchPC-${{ env.VERSION }}-win-x64-portable.zip"
 
       - name: Instalador (Inno Setup)
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /DAppVersion=${{ steps.ver.outputs.version }} installer/SearchPC.iss
+          & $iscc /DAppVersion=${{ env.VERSION }} installer/SearchPC.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Checksums
-        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        rid: [linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Versão
         run: |
-          Get-ChildItem dist | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content dist/SHA256SUMS.txt
+          v="${VERSION:-${GITHUB_REF_NAME#v}}"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Testes
+        if: matrix.rid == 'linux-x64'
+        run: dotnet test tests/SearchPC.Tests -c Release --filter "FullyQualifiedName!~Performance"
+
+      - name: Publicar
+        run: dotnet publish src/SearchPC.App/SearchPC.App.csproj -c Release -r ${{ matrix.rid }} -p:Version=$VERSION -p:DebugType=none -o publish/${{ matrix.rid }}
+
+      - name: Pacote .tar.gz
+        run: |
+          name="SearchPC-$VERSION-${{ matrix.rid }}"
+          mkdir -p "stage/$name" dist
+          cp publish/${{ matrix.rid }}/SearchPC "stage/$name/"
+          cp packaging/linux/install.sh packaging/linux/searchpc.desktop packaging/linux/searchpc.png "stage/$name/"
+          chmod +x "stage/$name/SearchPC" "stage/$name/install.sh"
+          tar -C stage -czf "dist/$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: dist/*
+
+  macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Versão
+        run: |
+          v="${VERSION:-${GITHUB_REF_NAME#v}}"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Publicar
+        run: dotnet publish src/SearchPC.App/SearchPC.App.csproj -c Release -r ${{ matrix.rid }} -p:Version=$VERSION -p:DebugType=none -o publish/${{ matrix.rid }}
+
+      - name: SearchPC.app (.zip)
+        run: |
+          arch="${{ matrix.rid }}"; arch="${arch#osx-}"
+          sh packaging/macos/make-app.sh publish/${{ matrix.rid }} "$VERSION" "dist/SearchPC-$VERSION-macos-$arch.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: dist/*
+
+  release:
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        run: |
+          v="${VERSION:-${GITHUB_REF_NAME#v}}"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Notas da versão (CHANGELOG.md)
         shell: pwsh
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
+          $v = $env:VERSION
           $out = @(); $in = $false
           foreach ($l in Get-Content CHANGELOG.md -Encoding utf8) {
             if ($l -match '^## ') {
@@ -76,7 +162,7 @@ jobs:
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: SearchPC ${{ steps.ver.outputs.version }}
+          tag_name: v${{ env.VERSION }}
+          name: SearchPC ${{ env.VERSION }}
           body_path: release-notes.md
           files: dist/*

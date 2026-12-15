@@ -27,6 +27,10 @@ public enum VolumeMode : byte
 public sealed class VolumeIndex
 {
     public static readonly char Sep = Path.DirectorySeparatorChar;
+    /// <summary>Windows e macOS (APFS/HFS+ padrão) não diferenciam maiúsculas em nomes; Linux diferencia.</summary>
+    public static readonly bool IgnoreCase = !OperatingSystem.IsLinux();
+    public static StringComparison NameComparison => IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    public static StringComparer NameComparer => IgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     public const int RootSlot = 0;
 
     internal ulong[]? Ids;      // só no modo NTFS (FRN); na varredura o id é o próprio slot
@@ -376,7 +380,7 @@ public sealed class VolumeIndex
                 if (prev < 0) _firstChild[parent] = _nextSibling![c]; else _nextSibling![prev] = _nextSibling[c];
                 continue;
             }
-            if (string.Equals(Names[c], name, StringComparison.OrdinalIgnoreCase)) return c;
+            if (string.Equals(Names[c], name, NameComparison)) return c;
             prev = c;
         }
         return -1;
@@ -385,7 +389,7 @@ public sealed class VolumeIndex
     /// <summary>Encontra o slot de um caminho absoluto dentro deste volume (-1 se não existir).</summary>
     public int FindByPath(string fullPath)
     {
-        if (!fullPath.StartsWith(Root.TrimEnd(Sep), StringComparison.OrdinalIgnoreCase)) return -1;
+        if (!fullPath.StartsWith(Root.TrimEnd(Sep), NameComparison)) return -1;
         string rel = fullPath.Length > Root.Length ? fullPath[Root.Length..] : "";
         int slot = RootSlot;
         foreach (var part in rel.Split(Sep, StringSplitOptions.RemoveEmptyEntries))
