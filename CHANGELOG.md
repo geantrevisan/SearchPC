@@ -8,7 +8,7 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
-## 1.1.0 — em desenvolvimento
+## 1.1.0 — 14/12/2026
 
 ### Linux e macOS
 - **O SearchPC agora roda em Linux e macOS**, além do Windows: a interface foi refeita em **Avalonia**, com o mesmo visual (tema claro/escuro, cor de destaque, Mica/vidro onde o sistema permite).

@@ -231,8 +231,9 @@ public class SearchTests
             Assert.Equal(5, vol.Size(vol.FindByPath(Path.Combine(root, "cresce.log"))));
             // raiz + a + b + nova + funda + novo.txt + LEIA.md + cresce.log
             Assert.Equal(8, vol.LiveCount);
-            // só entradas novas foram acrescentadas (nada foi reindexado do zero)
-            Assert.Equal(before + 3, vol.Count);
+            // só entradas novas foram acrescentadas (nada foi reindexado do zero);
+            // onde o nome diferencia maiúsculas (Linux), Leia.md → LEIA.md é um arquivo novo
+            Assert.Equal(before + (VolumeIndex.IgnoreCase ? 3 : 4), vol.Count);
 
             // segunda passada sem mudanças
             Assert.Equal(0, DirectoryScanner.Reconcile(vol, null, CancellationToken.None));
