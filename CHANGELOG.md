@@ -8,6 +8,13 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.1.3 — 15/12/2026
+
+### Visual
+- **Transparência ajustável**: novo controle em Ajustes › Aparência (0–100%) para a janela principal, a pesquisa rápida e as notificações. O padrão ficou bem mais transparente.
+- A área de conteúdo, os cartões e a caixa de pesquisa acompanham a transparência escolhida.
+- O efeito padrão da janela principal passa a ser **Acrílico**, que mostra o que está atrás (o Mica só tinge com o papel de parede).
+
 ## 1.1.2 — 15/12/2026
 
 ### Visual

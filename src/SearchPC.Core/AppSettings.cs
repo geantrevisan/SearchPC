@@ -47,7 +47,9 @@ public sealed class AppSettings
     // aparência
     public ThemeMode Theme { get; set; } = ThemeMode.System;
     public string Accent { get; set; } = "";          // vazio = cor de destaque do Windows
-    public BackdropKind WindowBackdrop { get; set; } = BackdropKind.Mica;
+    public BackdropKind WindowBackdrop { get; set; } = BackdropKind.Acrylic;
+    /// <summary>Transparência do vidro (janela, pesquisa rápida e notificações), de 0 a 100.</summary>
+    public int GlassTransparency { get; set; } = 75;
     public bool CompactRows { get; set; }
 
     public SpotlightSettings Spotlight { get; set; } = new();

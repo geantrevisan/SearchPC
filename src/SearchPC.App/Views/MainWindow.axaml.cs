@@ -163,7 +163,7 @@ public partial class MainWindow : Window
         bool transparent = ActualTransparencyLevel != WindowTransparencyLevel.None;
         Background = transparent ? Brushes.Transparent : null;
         // Mica já é tingida pelo sistema; no acrílico, só um véu leve da cor do tema por cima do vidro
-        Backdrop.Opacity = transparent ? (ActualTransparencyLevel == WindowTransparencyLevel.Mica ? 0.0 : 0.3) : 1.0;
+        Backdrop.Opacity = transparent ? (ActualTransparencyLevel == WindowTransparencyLevel.Mica ? 0.0 : 0.6 * ThemeManager.GlassTint) : 1.0;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
