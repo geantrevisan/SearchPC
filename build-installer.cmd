@@ -6,6 +6,9 @@ rem   SHA256SUMS.txt                (conferido pela atualizacao automatica)
 rem Uso: build-installer.cmd [versao]     ex.: build-installer.cmd 1.0.0
 setlocal
 cd /d "%~dp0"
+rem Chamado a partir do PowerShell 7, o PSModulePath herdado faz o Windows PowerShell
+rem carregar os modulos errados (Get-FileHash some). Vazio = caminhos padrao do powershell.exe.
+set "PSModulePath="
 set VERSION=%~1
 if "%VERSION%"=="" set VERSION=1.0.0
 
@@ -34,7 +37,9 @@ echo Gerando instalador...
 if errorlevel 1 goto fail
 
 :done
-powershell -NoProfile -Command "$f = Get-ChildItem 'dist' -File | Where-Object { $_.Name -like '*%VERSION%*' -and $_.Extension -in '.exe','.zip' }; $f | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content -Encoding ascii 'dist\SHA256SUMS.txt'" >> installer.log 2>&1
+rem SHA256 pelo .NET (nao depende de nenhum modulo do PowerShell)
+powershell -NoProfile -Command "$ErrorActionPreference = 'Stop'; $sha = [Security.Cryptography.SHA256]::Create(); $f = Get-ChildItem 'dist' -File | Where-Object { $_.Name -like '*%VERSION%*' -and $_.Extension -in '.exe','.zip' }; if (-not $f) { throw 'nenhum arquivo da versao %VERSION% em dist' }; $f | ForEach-Object { $s = [IO.File]::OpenRead($_.FullName); try { $h = -join ($sha.ComputeHash($s) | ForEach-Object { $_.ToString('x2') }) } finally { $s.Dispose() }; '{0}  {1}' -f $h, $_.Name } | Set-Content -Encoding ascii 'dist\SHA256SUMS.txt'" >> installer.log 2>&1
+if errorlevel 1 goto fail
 echo EXITCODE=0 >> installer.log
 type installer.log
 dir /b dist
