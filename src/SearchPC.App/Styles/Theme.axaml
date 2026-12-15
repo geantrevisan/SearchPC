@@ -9,7 +9,7 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="Brush.WindowBg" Color="#F3F3F3" />
-                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#80FFFFFF" />
+                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#59FFFFFF" />
                     <SolidColorBrush x:Key="Brush.CardBg" Color="#B3FFFFFF" />
                     <SolidColorBrush x:Key="Brush.CardStroke" Color="#0F000000" />
                     <SolidColorBrush x:Key="Brush.ControlStroke" Color="#1F000000" />
@@ -20,13 +20,13 @@
                     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#9E000000" />
                     <SolidColorBrush x:Key="Brush.TextTertiary" Color="#72000000" />
                     <SolidColorBrush x:Key="Brush.Divider" Color="#14000000" />
-                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#66F3F3F3" />
+                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#40F3F3F3" />
                     <SolidColorBrush x:Key="Brush.SpotSolid" Color="#F7F6F6F8" />
                     <SolidColorBrush x:Key="Brush.Selection" Color="#14000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="Brush.WindowBg" Color="#202020" />
-                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#4C3A3A3A" />
+                    <SolidColorBrush x:Key="Brush.LayerBg" Color="#333A3A3A" />
                     <SolidColorBrush x:Key="Brush.CardBg" Color="#0DFFFFFF" />
                     <SolidColorBrush x:Key="Brush.CardStroke" Color="#12FFFFFF" />
                     <SolidColorBrush x:Key="Brush.ControlStroke" Color="#18FFFFFF" />
@@ -37,7 +37,7 @@
                     <SolidColorBrush x:Key="Brush.TextSecondary" Color="#C5FFFFFF" />
                     <SolidColorBrush x:Key="Brush.TextTertiary" Color="#87FFFFFF" />
                     <SolidColorBrush x:Key="Brush.Divider" Color="#15FFFFFF" />
-                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#73202020" />
+                    <SolidColorBrush x:Key="Brush.SpotTint" Color="#4D202020" />
                     <SolidColorBrush x:Key="Brush.SpotSolid" Color="#F5252528" />
                     <SolidColorBrush x:Key="Brush.Selection" Color="#18FFFFFF" />
                 </ResourceDictionary>

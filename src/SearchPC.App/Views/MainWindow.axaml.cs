@@ -150,10 +150,26 @@ public partial class MainWindow : Window
             BackdropKind.Acrylic => new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None },
             _ => new[] { WindowTransparencyLevel.None },
         };
+        UpdateBackdropVisuals();
+        ThemeIcon.Symbol = ThemeManager.IsDark ? Symbol.WeatherSunny : Symbol.WeatherMoon;
+    }
+
+    /// <summary>
+    /// Deixa o fundo transparente quando o sistema entrega Mica/acrílico. O nível real só é conhecido
+    /// depois que o sistema aplica o efeito, por isso também roda quando ActualTransparencyLevel muda.
+    /// </summary>
+    private void UpdateBackdropVisuals()
+    {
         bool transparent = ActualTransparencyLevel != WindowTransparencyLevel.None;
         Background = transparent ? Brushes.Transparent : null;
-        Backdrop.Opacity = transparent ? (Settings.WindowBackdrop == BackdropKind.Mica ? 0.0 : 0.55) : 1.0;
-        ThemeIcon.Symbol = ThemeManager.IsDark ? Symbol.WeatherSunny : Symbol.WeatherMoon;
+        // Mica já é tingida pelo sistema; no acrílico, só um véu leve da cor do tema por cima do vidro
+        Backdrop.Opacity = transparent ? (ActualTransparencyLevel == WindowTransparencyLevel.Mica ? 0.0 : 0.3) : 1.0;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ActualTransparencyLevelProperty) UpdateBackdropVisuals();
     }
 
     private void ThemeToggle_Click(object? sender, RoutedEventArgs e)

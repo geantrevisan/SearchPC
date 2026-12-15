@@ -105,9 +105,16 @@ public static class Toast
                 Width = 360,
                 SizeToContent = SizeToContent.Height,
                 ShowActivated = false,
-                TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.None },
+                TransparencyLevelHint = new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Mica, WindowTransparencyLevel.None },
                 Background = Brushes.Transparent,
             };
+            // vidro do sistema (Windows 11 / macOS): cantos arredondados e sombra vêm do sistema, como na pesquisa rápida
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            {
+                win.WindowDecorations = WindowDecorations.BorderOnly;
+                win.ExtendClientAreaToDecorationsHint = true;
+                win.ExtendClientAreaTitleBarHeightHint = 0;
+            }
             var close = new Button { Classes = { "subtle" }, Content = new SymbolIcon { Symbol = Symbol.Dismiss, FontSize = 12 }, VerticalAlignment = VerticalAlignment.Top, Padding = new Thickness(6) };
             close.Click += (_, e) => { e.Handled = true; win.Close(); };
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
@@ -125,8 +132,20 @@ public static class Toast
             grid.Children.Add(close);
 
             var card = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(16, 14, 8, 16), Child = grid, Cursor = new Cursor(StandardCursorType.Hand) };
-            card.Bind(Border.BackgroundProperty, card.GetResourceObservable("Brush.SpotSolid"));
             card.Bind(Border.BorderBrushProperty, card.GetResourceObservable("Brush.ControlStroke"));
+            // translúcido quando o sistema entrega o vidro; sólido quando não há efeito (Linux, Windows 10…)
+            IDisposable? bg = null;
+            void UpdateCard()
+            {
+                var level = win.ActualTransparencyLevel;
+                bool glass = level == WindowTransparencyLevel.AcrylicBlur || level == WindowTransparencyLevel.Mica || level == WindowTransparencyLevel.Blur;
+                bg?.Dispose();
+                bg = card.Bind(Border.BackgroundProperty, card.GetResourceObservable(glass ? "Brush.SpotTint" : "Brush.SpotSolid"));
+                card.CornerRadius = glass ? default : new CornerRadius(8);
+                card.BorderThickness = glass ? default : new Thickness(1);
+            }
+            UpdateCard();
+            win.PropertyChanged += (_, e) => { if (e.Property == TopLevel.ActualTransparencyLevelProperty) UpdateCard(); };
             card.PointerPressed += (_, _) => { win.Close(); onClick?.Invoke(); };
             win.Content = card;
 
