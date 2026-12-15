@@ -44,6 +44,7 @@ public partial class SettingsPage : UserControl
         SpotlightBackdropRow.IsVisible = !OperatingSystem.IsLinux();
         WindowBackdropRow.Description = win ? "Mica deixa a janela translúcida, tingida pelo papel de parede (Windows 11)." : "Vidro desfocado atrás da janela (se o sistema permitir).";
         WindowBackdropRow.IsVisible = !OperatingSystem.IsLinux();
+        GlassRow.IsVisible = !OperatingSystem.IsLinux();
         PrioritizeAppsRow.Description = win ? "Atalhos do Menu Iniciar e programas aparecem primeiro."
             : OperatingSystem.IsMacOS() ? "Aplicativos (.app) aparecem primeiro." : "Aplicativos (.desktop, AppImage) aparecem primeiro.";
         HideSystemRow.Description = win ? "Ignora Windows, AppData\\Temp, node_modules, .git, obj…" : "Ignora /usr, /var, caches, node_modules, .git…";
@@ -89,6 +90,16 @@ public partial class SettingsPage : UserControl
                 ? new[] { (BackdropKind.Mica, "Mica"), (BackdropKind.Acrylic, "Acrílico"), (BackdropKind.Solid, "Sólido") }
                 : new[] { (BackdropKind.Acrylic, "Vidro (desfoque)"), (BackdropKind.Solid, "Sólido") },
             () => Settings.WindowBackdrop, v => Settings.WindowBackdrop = v);
+
+        _refreshers.Add(() => { GlassSlider.Value = Settings.GlassTransparency; GlassValue.Text = $"{Settings.GlassTransparency}%"; });
+        GlassSlider.ValueChanged += (_, _) =>
+        {
+            int v = (int)Math.Round(GlassSlider.Value);
+            GlassValue.Text = $"{v}%";
+            if (_loading || v == Settings.GlassTransparency) return;
+            Settings.GlassTransparency = v;
+            App.Current?.ApplySettings();
+        };
 
         RemovableCheck.IsCheckedChanged += (_, _) =>
         {

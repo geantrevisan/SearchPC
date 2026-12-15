@@ -63,7 +63,48 @@ public static class ThemeManager
         r["SystemAccentColorDark3"] = Mix(Accent, Colors.Black, 0.45);
 
         r["RowHeight"] = s.CompactRows ? 28.0 : 36.0;
+        _settings = s;
+        ApplyGlass();
+        if (!_hooked)
+        {
+            _hooked = true; // tema "do sistema": o claro/escuro pode mudar sem passar por Apply
+            app.ActualThemeVariantChanged += (_, _) => { ApplyGlass(); Changed?.Invoke(); };
+        }
         Changed?.Invoke();
+    }
+
+    private static AppSettings? _settings;
+    private static bool _hooked;
+
+    /// <summary>Quanto da tinta do tema fica sobre o vidro: 1 = opaco, 0 = só o vidro (0..1).</summary>
+    public static double GlassTint => 1 - Math.Clamp(_settings?.GlassTransparency ?? 75, 0, 100) / 100.0;
+
+    /// <summary>
+    /// Camadas translúcidas por cima do Mica/acrílico, proporcionais à transparência escolhida.
+    /// Sobrepõem as de Styles/Theme.axaml (os recursos do app têm prioridade sobre os dos estilos).
+    /// </summary>
+    private static void ApplyGlass()
+    {
+        var app = Application.Current;
+        if (app == null) return;
+        bool dark = IsDark;
+        double k = GlassTint;
+        SolidColorBrush B(double maxAlpha, byte r, byte g, byte b) =>
+            new(Color.FromArgb((byte)Math.Round(255 * maxAlpha * k), r, g, b));
+        var res = app.Resources;
+        res["Brush.LayerBg"] = dark ? B(0.55, 0x3A, 0x3A, 0x3A) : B(0.6, 0xFF, 0xFF, 0xFF);
+        res["Brush.SpotTint"] = dark ? B(0.8, 0x20, 0x20, 0x20) : B(0.8, 0xF3, 0xF3, 0xF3);
+        if (!dark)
+        {
+            // no claro os cartões e a caixa de pesquisa são brancos quase opacos: acompanham a transparência
+            res["Brush.CardBg"] = B(0.85, 0xFF, 0xFF, 0xFF);
+            res["Brush.InputBg"] = B(0.85, 0xFF, 0xFF, 0xFF);
+        }
+        else
+        {
+            res.Remove("Brush.CardBg");
+            res.Remove("Brush.InputBg");
+        }
     }
 
     public static Color? TryParse(string? hex) =>

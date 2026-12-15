@@ -128,6 +128,14 @@
             <c:SettingRow x:Name="WindowBackdropRow" Icon="Window" Title="Efeito da janela principal">
                 <ComboBox x:Name="WindowBackdropBox" />
             </c:SettingRow>
+            <c:SettingRow x:Name="GlassRow" Icon="Blur" Title="Transparência"
+                          Description="Quanto do que está atrás aparece na janela, na pesquisa rápida e nas notificações.">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Slider x:Name="GlassSlider" Width="180" Minimum="0" Maximum="100" TickFrequency="5"
+                            IsSnapToTickEnabled="True" VerticalAlignment="Center" />
+                    <TextBlock x:Name="GlassValue" Width="40" VerticalAlignment="Center" TextAlignment="Right" />
+                </StackPanel>
+            </c:SettingRow>
             <c:SettingRow Icon="TextAlignJustify" Title="Linhas compactas" Description="Mostra mais resultados por tela na janela principal.">
                 <ToggleSwitch x:Name="CompactSwitch" />
             </c:SettingRow>
