@@ -10,7 +10,7 @@
     <AssemblyName>SearchPC</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.1.2</Version>
+    <Version>1.1.3</Version>
     <Product>SearchPC</Product>
     <Authors>Gean Fioramonte Trevisan</Authors>
     <Copyright>© 2026 Gean Fioramonte Trevisan</Copyright>
