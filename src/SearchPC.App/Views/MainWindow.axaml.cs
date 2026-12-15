@@ -127,7 +127,7 @@ public partial class MainWindow : Window
             Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this,
                 Avalonia.Controls.Chrome.TitleBarDecorations.MinimizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.MaximizeButton
                 | Avalonia.Controls.Chrome.TitleBarDecorations.CloseButton | Avalonia.Controls.Chrome.TitleBarDecorations.FullScreenButton);
-            if (OperatingSystem.IsWindows()) ThemeButton.Margin = new Thickness(0, 0, 140, 0); // ao lado dos botões nativos
+            if (OperatingSystem.IsWindows()) ThemeButton.Margin = new Thickness(0, 0, 3 * 46 + 16, 0); // 3 botões nativos de 46px + folga
             else TitleContent.Margin = new Thickness(80, 0, 0, 0); // depois dos "semáforos" do macOS
             TitleBar.PointerPressed += (_, e) =>
             {
