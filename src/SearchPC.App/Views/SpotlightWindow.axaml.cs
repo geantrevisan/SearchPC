@@ -106,6 +106,12 @@ public partial class SpotlightWindow : Window
         Opened += (_, _) => UpdateCard();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == ActualTransparencyLevelProperty && IsVisible) UpdateCard();
+    }
+
     /// <summary>Ajusta o cartão ao que o sistema realmente entregou (sem compositor no Linux não há transparência).</summary>
     private void UpdateCard()
     {
