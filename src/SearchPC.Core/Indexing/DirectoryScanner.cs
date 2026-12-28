@@ -110,7 +110,10 @@ public static class DirectoryScanner
     {
         var vol = new VolumeIndex(root, VolumeMode.Scan, capacity: 1 << 18) { MetadataComplete = true };
         published?.Invoke(vol);
-        ScanInto(vol, vol.Root, VolumeIndex.RootSlot, excludedFolders, ct, progress, new NamePool());
+        ScanInto(vol, vol.Root, VolumeIndex.RootSlot, excludedFolders, ct, progress);
+        vol.Lock.EnterWriteLock();
+        try { vol.TrimExcess(); }
+        finally { vol.Lock.ExitWriteLock(); }
         return vol;
     }
 
@@ -119,7 +122,7 @@ public static class DirectoryScanner
     /// Toma o lock de escrita do volume a cada lote, então o volume pode estar publicado e sendo pesquisado.
     /// </summary>
     public static void ScanInto(VolumeIndex vol, string path, int slot, IReadOnlyCollection<string>? excludedFolders, CancellationToken ct,
-        IProgress<int>? progress = null, NamePool? names = null)
+        IProgress<int>? progress = null)
     {
         var excluded = Excluded(excludedFolders);
         int count = 0;
@@ -135,10 +138,9 @@ public static class DirectoryScanner
                     if (children == null) continue;
                     foreach (var c in children)
                     {
-                        string name = names?.Intern(c.Name) ?? c.Name;
-                        int s = vol.Add((ulong)vol.Count, parentSlot, name, c.Flags, c.Size, c.Modified, c.Created);
+                        int s = vol.Add((ulong)vol.Count, parentSlot, c.Name, c.Flags, c.Size, c.Modified, c.Created);
                         count++;
-                        if (ShouldDescend(c.Flags, parentPath, name, excluded, out var childPath)) push.Add((childPath, s));
+                        if (ShouldDescend(c.Flags, parentPath, c.Name, excluded, out var childPath)) push.Add((childPath, s));
                     }
                 }
             }
@@ -159,6 +161,10 @@ public static class DirectoryScanner
     /// O volume continua pesquisável durante o processo. Retorna o número de alterações.
     /// </summary>
     public static int Reconcile(VolumeIndex vol, IReadOnlyCollection<string>? excludedFolders, CancellationToken ct, IProgress<int>? progress = null)
+        => Reconcile(vol, vol.Root, VolumeIndex.RootSlot, excludedFolders, ct, progress);
+
+    /// <summary>Igual, mas só para a subárvore de uma pasta já presente no índice.</summary>
+    public static int Reconcile(VolumeIndex vol, string path, int slot, IReadOnlyCollection<string>? excludedFolders, CancellationToken ct, IProgress<int>? progress = null)
     {
         var excluded = Excluded(excludedFolders);
         var existing = new List<int>();
@@ -167,7 +173,7 @@ public static class DirectoryScanner
         bool removedDirs = false;
         long lastReport = 0;
 
-        Walk(vol.Root, VolumeIndex.RootSlot, ct, (batch, push) =>
+        Walk(path, slot, ct, (batch, push) =>
         {
             vol.Lock.EnterWriteLock();
             try
@@ -179,7 +185,7 @@ public static class DirectoryScanner
 
                     vol.GetChildren(dirSlot, existing);
                     byName.Clear();
-                    foreach (int s in existing) byName.TryAdd(vol.Names[s], s);
+                    foreach (int s in existing) byName.TryAdd(vol.Name(s), s);
 
                     foreach (var c in children)
                     {
@@ -187,7 +193,7 @@ public static class DirectoryScanner
                         int s;
                         if (byName.Remove(c.Name, out s) && vol.IsDirectory(s) == isDir)
                         {
-                            if (vol.Names[s] != c.Name) { vol.Move(s, dirSlot, c.Name); changes++; }
+                            if (vol.Name(s) != c.Name) { vol.Move(s, dirSlot, c.Name); changes++; }
                             if (vol.FlagsOf(s) != c.Flags) vol.SetFlags(s, c.Flags);
                             if (!isDir && (vol.Sizes[s] != c.Size || vol.Modified[s] != c.Modified || vol.Created[s] != c.Created))
                             {
@@ -234,6 +240,8 @@ public static class DirectoryScanner
         return changes;
     }
 
+    internal static bool IsExcluded(string path, IReadOnlyCollection<string>? excludedFolders) => Excluded(excludedFolders).Contains(Normalize(path));
+
     private static HashSet<string> Excluded(IReadOnlyCollection<string>? excludedFolders)
         => new((excludedFolders ?? Array.Empty<string>()).Select(Normalize), VolumeIndex.NameComparer);
 
@@ -254,9 +262,7 @@ public static class DirectoryScanner
                 var a = entry.Attributes;
                 var f = EntryFlags.None;
                 if (entry.IsDirectory) f |= EntryFlags.Directory;
-                if ((a & FileAttributes.Hidden) != 0) f |= EntryFlags.Hidden;
-                if ((a & FileAttributes.System) != 0) f |= EntryFlags.System;
-                if ((a & FileAttributes.ReparsePoint) != 0) f |= EntryFlags.ReparsePoint;
+                f |= Ntfs.UsnRecord.ToFlags((uint)a) & ~EntryFlags.Directory;
                 return new Child(entry.FileName.ToString(), f,
                     entry.IsDirectory ? -1 : entry.Length,
                     Ft(entry.LastWriteTimeUtc), Ft(entry.CreationTimeUtc));

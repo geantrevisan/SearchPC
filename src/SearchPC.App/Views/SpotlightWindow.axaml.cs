@@ -30,6 +30,7 @@ public sealed class SpotlightRow
     public string KindText { get; init; } = "";
     public Symbol Glyph { get; init; }
     public bool HasGlyph => Kind is SpotlightRowKind.Calculator or SpotlightRowKind.Web;
+    public bool IsDirectory { get; init; }
     public IImage? Icon { get; set; }
     public string Shortcut { get; set; } = "";
     public double CalcValue { get; init; }
@@ -38,6 +39,8 @@ public sealed class SpotlightRow
     public double MaxNameWidth { get; set; } = 260;
 
     public string? FullPath => Hit?.FullPath ?? Path;
+    /// <summary>Identifica a linha entre uma atualização e outra.</summary>
+    public string Key => $"{Kind}|{Header}|{Name}|{FullPath}";
 }
 
 /// <summary>
@@ -74,7 +77,7 @@ public partial class SpotlightWindow : Window
         {
             if (!_indexDirty || !IsVisible || string.IsNullOrWhiteSpace(Query.Text)) return;
             _indexDirty = false;
-            Search();
+            Search(refresh: true);
         });
         Opened += (_, _) => _refreshTimer.Start();
         Closed += (_, _) => _refreshTimer.Stop();
@@ -191,7 +194,8 @@ public partial class SpotlightWindow : Window
 
     // ------------------------------------------------------------------ pesquisa
 
-    private void Search()
+    /// <param name="refresh">Mesma pesquisa de novo porque o índice mudou: mantém o item selecionado.</param>
+    private void Search(bool refresh = false)
     {
         _cts?.Cancel();
         string text = (Query.Text ?? "").Trim();
@@ -223,7 +227,7 @@ public partial class SpotlightWindow : Window
         {
             var result = SearchEngine.Search(App.Manager.Index, new SearchRequest { Query = text }, cts.Token);
             cts.Token.ThrowIfCancellationRequested();
-            var hits = Ranker.Rank(result, max, rankOptions);
+            var hits = Ranker.Rank(result, max, rankOptions, cts.Token);
             // ícones carregados aqui, fora da thread de UI
             var icons = hits.Select(h => !h.IsDirectory && FileIcons.HasOwnIcon(h.Name)
                 ? FileIcons.ForFile(h.FullPath, large: true) ?? FileIcons.ForType(h.Name, false, large: true)
@@ -232,8 +236,8 @@ public partial class SpotlightWindow : Window
         }, cts.Token).ContinueWith(t =>
         {
             if (seq != _seq || t.IsCanceled) return;
-            if (t.IsFaulted) { ShowRows(rows, text, null); return; }
-            ShowRows(rows, text, t.Result.result, t.Result.hits, t.Result.icons);
+            if (t.IsFaulted) { ShowRows(rows, text, null, refresh); return; }
+            ShowRows(rows, text, t.Result.result, refresh, t.Result.hits, t.Result.icons);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -262,7 +266,7 @@ public partial class SpotlightWindow : Window
         };
     }
 
-    private void ShowRows(List<SpotlightRow> extra, string text, SearchResult? result, List<RankedHit>? hits = null, List<IImage?>? icons = null)
+    private void ShowRows(List<SpotlightRow> extra, string text, SearchResult? result, bool refresh, List<RankedHit>? hits = null, List<IImage?>? icons = null)
     {
         var rows = new List<SpotlightRow>(extra);
         hits ??= new List<RankedHit>();
@@ -292,39 +296,56 @@ public partial class SpotlightWindow : Window
         }
 
         Timing.Text = result == null ? "" : $"{result.Count:N0} itens  ·  {result.Elapsed.TotalMilliseconds:0} ms";
-        Present(rows, emptyMessage: "Nenhum resultado");
+        Present(rows, emptyMessage: "Nenhum resultado", refresh);
     }
 
     private void ShowRecents()
     {
-        var rows = new List<SpotlightRow>();
-        if (Opt.ShowRecents)
-        {
-            var recent = App.Settings.Recents.Where(p => File.Exists(p) || Directory.Exists(p)).Take(8).ToList();
-            if (recent.Count > 0)
-            {
-                rows.Add(new SpotlightRow { Kind = SpotlightRowKind.Header, Header = "Recentes" });
-                foreach (var p in recent)
-                {
-                    bool dir = Directory.Exists(p);
-                    string name = System.IO.Path.GetFileName(p.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : p;
-                    rows.Add(new SpotlightRow
-                    {
-                        Kind = SpotlightRowKind.File,
-                        Path = p,
-                        Name = DisplayName(name),
-                        KindText = "— " + ShortPath(System.IO.Path.GetDirectoryName(p) ?? ""),
-                        Icon = !dir && FileIcons.HasOwnIcon(name) ? FileIcons.ForFile(p, true) : FileIcons.ForType(name, dir, true),
-                    });
-                }
-            }
-        }
         Timing.Text = "";
-        Present(rows, emptyMessage: null);
+        if (!Opt.ShowRecents || App.Settings.Recents.Count == 0)
+        {
+            Present(new List<SpotlightRow>(), emptyMessage: null);
+            return;
+        }
+        int seq = _seq;
+        var recents = App.Settings.Recents.ToArray();
+        // consulta o disco fora da thread de UI: um item numa unidade de rede fora do ar travaria a janela
+        Task.Run(() =>
+        {
+            var rows = new List<SpotlightRow>();
+            foreach (var p in recents)
+            {
+                bool dir = Directory.Exists(p);
+                if (!dir && !File.Exists(p)) continue;
+                string name = System.IO.Path.GetFileName(p.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : p;
+                rows.Add(new SpotlightRow
+                {
+                    Kind = SpotlightRowKind.File,
+                    Path = p,
+                    Name = DisplayName(name),
+                    IsDirectory = dir,
+                    KindText = "— " + ShortPath(System.IO.Path.GetDirectoryName(p) ?? ""),
+                    Icon = !dir && FileIcons.HasOwnIcon(name) ? FileIcons.ForFile(p, true) : FileIcons.ForType(name, dir, true),
+                });
+                if (rows.Count == 8) break;
+            }
+            if (rows.Count > 0) rows.Insert(0, new SpotlightRow { Kind = SpotlightRowKind.Header, Header = "Recentes" });
+            return rows;
+        }).ContinueWith(t =>
+        {
+            if (seq == _seq && t.IsCompletedSuccessfully) Present(t.Result, emptyMessage: null);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private void Present(List<SpotlightRow> rows, string? emptyMessage)
+    private void Present(List<SpotlightRow> rows, string? emptyMessage, bool refresh = false)
     {
+        string? selected = null;
+        if (refresh)
+        {
+            if (_rows.Count > 0 && _rows.Select(r => r.Key).SequenceEqual(rows.Select(r => r.Key))) return;
+            // quem já desceu na lista continua no mesmo item; quem está no primeiro acompanha o melhor resultado
+            if (HitList.SelectedIndex > _rows.FindIndex(r => !r.IsHeader)) selected = Current?.Key;
+        }
         // atalhos Ctrl+1…9 nos 9 primeiros itens
         int n = 1;
         double nameWidth = ResultsGrid.ColumnDefinitions[0].Width.Value * 0.58;
@@ -340,7 +361,8 @@ public partial class SpotlightWindow : Window
         ResultsArea.IsVisible = any;
         Footer.IsVisible = any;
 
-        int first = rows.FindIndex(r => !r.IsHeader);
+        int first = selected == null ? -1 : rows.FindIndex(r => r.Key == selected);
+        if (first < 0) first = rows.FindIndex(r => !r.IsHeader);
         if (first >= 0) HitList.SelectedIndex = first;
         else
         {
@@ -353,6 +375,7 @@ public partial class SpotlightWindow : Window
     {
         Kind = SpotlightRowKind.File,
         Hit = h,
+        IsDirectory = h.IsDirectory,
         Name = DisplayName(h.Name),
         KindText = "— " + ShortPath(h.Volume.GetParentPath(h.Slot)),
         Icon = icon ?? FileIcons.ForType(h.Name, h.IsDirectory, large: true),
@@ -410,7 +433,7 @@ public partial class SpotlightWindow : Window
 
         string? path = row.FullPath;
         if (path == null || !Opt.ShowPreview) return;
-        bool isDir = row.Hit?.IsDirectory ?? Directory.Exists(path);
+        bool isDir = row.IsDirectory;
         PreviewName.Text = row.Name;
         PreviewKind.Text = FileIcons.TypeName(row.Hit?.Name ?? System.IO.Path.GetFileName(path), isDir);
         PreviewPath.Text = System.IO.Path.GetDirectoryName(path) ?? path;

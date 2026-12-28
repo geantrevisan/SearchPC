@@ -23,6 +23,16 @@ public static class FileIcons
     public static bool HasOwnIcon(string name) =>
         OperatingSystem.IsWindows() && Array.Exists(PerFile, e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Linux/macOS: os ícones vetoriais pertencem à thread que os cria, então são todos criados aqui, na de UI
+    /// (a pesquisa rápida pede ícones em segundo plano).
+    /// </summary>
+    public static void Preload()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        foreach (var c in Enum.GetValues<FileCategory>()) Cache["G|" + c] = Glyph(c);
+    }
+
     /// <summary>Ícone genérico pelo tipo (rápido, não acessa o disco).</summary>
     public static IImage? ForType(string name, bool isDirectory, bool large = false)
     {
@@ -54,6 +64,12 @@ public static class FileIcons
 
     /// <summary>Descrição do tipo ("Documento do Microsoft Word"…), como no gerenciador de arquivos.</summary>
     public static string TypeName(string name, bool isDirectory)
+        => TypeNames.GetOrAdd(isDirectory ? (name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? "<app>" : "<dir>") : Path.GetExtension(name),
+            _ => LoadTypeName(name, isDirectory));
+
+    private static readonly ConcurrentDictionary<string, string> TypeNames = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string LoadTypeName(string name, bool isDirectory)
     {
         if (OperatingSystem.IsWindows())
         {

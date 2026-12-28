@@ -39,6 +39,9 @@ public sealed class JournalResetException : Exception
 public sealed class NtfsJournal : IDisposable
 {
     private readonly SafeFileHandle _volume;
+    // reaproveitados: o journal é lido duas vezes por segundo, sempre pela mesma thread
+    private readonly byte[] _readInput = new byte[40];
+    private readonly byte[] _readOutput = new byte[1 << 16];
     public string Root { get; }
 
     private NtfsJournal(string root, SafeFileHandle handle)
@@ -133,6 +136,7 @@ public sealed class NtfsJournal : IDisposable
         }
 
         vol.ResolvePendingParents();
+        vol.TrimExcess();
         vol.JournalId = journal.JournalId;
         vol.NextUsn = journal.NextUsn;
         return vol;
@@ -146,8 +150,8 @@ public sealed class NtfsJournal : IDisposable
     {
         var list = new List<UsnRecord>();
         // READ_USN_JOURNAL_DATA_V0: StartUsn, ReasonMask, ReturnOnlyOnClose, Timeout, BytesToWaitFor, UsnJournalID
-        var input = new byte[40];
-        var output = new byte[1 << 16];
+        var input = _readInput;
+        var output = _readOutput;
 
         while (list.Count < maxRecords)
         {

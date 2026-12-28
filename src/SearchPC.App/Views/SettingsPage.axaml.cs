@@ -98,7 +98,7 @@ public partial class SettingsPage : UserControl
             GlassValue.Text = $"{v}%";
             if (_loading || v == Settings.GlassTransparency) return;
             Settings.GlassTransparency = v;
-            App.Current?.ApplySettings();
+            App.Current?.ApplyAppearance();
         };
 
         RemovableCheck.IsCheckedChanged += (_, _) =>

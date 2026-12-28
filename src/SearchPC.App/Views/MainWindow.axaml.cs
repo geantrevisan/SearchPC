@@ -52,6 +52,8 @@ public partial class MainWindow : Window
     private SortKey _sort = SortKey.Name;
     private bool _descending;
     private volatile bool _indexDirty;
+    private long _nextRefresh; // Environment.TickCount64
+    private ScrollViewer? _resultsScroll;
     private PointerPressedEventArgs? _dragPress;
     private Point _dragStart;
     private bool _loaded;
@@ -96,7 +98,7 @@ public partial class MainWindow : Window
         // resultados ao vivo: reaplica a pesquisa quando o índice muda (no máximo 1x/s)
         _refreshTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
         {
-            if (_indexDirty && IsVisible && SearchView.IsVisible)
+            if (_indexDirty && IsVisible && SearchView.IsVisible && WindowState != WindowState.Minimized && Environment.TickCount64 >= _nextRefresh)
             {
                 _indexDirty = false;
                 RunSearch(preserveScroll: true);
@@ -346,10 +348,17 @@ public partial class MainWindow : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
-    private ScrollViewer? ResultsScroll => Results.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+    private ScrollViewer? ResultsScroll => _resultsScroll ??= Results.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
 
     private void ApplyResult(SearchResult result, bool preserveScroll)
     {
+        // pesquisas pesadas (regex, milhões de itens) se repetem mais devagar: no máximo ~10% do tempo
+        _nextRefresh = Environment.TickCount64 + (long)(result.Elapsed.TotalMilliseconds * 10);
+        CountText.Text = result.Count == 1 ? "1 objeto" : $"{result.Count:N0} objetos";
+        TimingText.Text = $"{result.Elapsed.TotalMilliseconds:0} ms  ·  {Manager.Index.TotalCount:N0} indexados";
+        UpdateEmptyState(result.Count);
+        if (preserveScroll && _list.TryUpdate(result)) return;
+
         var sv = ResultsScroll;
         var offset = sv?.Offset ?? default;
         var selectedPaths = preserveScroll
@@ -377,10 +386,6 @@ public partial class MainWindow : Window
         {
             sv.Offset = default;
         }
-
-        CountText.Text = result.Count == 1 ? "1 objeto" : $"{result.Count:N0} objetos";
-        TimingText.Text = $"{result.Elapsed.TotalMilliseconds:0} ms  ·  {Manager.Index.TotalCount:N0} indexados";
-        UpdateEmptyState(result.Count);
     }
 
     private void UpdateEmptyState(int count)

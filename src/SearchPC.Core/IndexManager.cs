@@ -17,17 +17,23 @@ public sealed class IndexManager : IDisposable
 {
     private readonly AppSettings _settings;
     private readonly List<IDisposable> _monitors = new();
-    private readonly CancellationTokenSource _cts = new();
+    private readonly SemaphoreSlim _rebuilding = new(1, 1);
+    private readonly object _saving = new();
+    private CancellationTokenSource _cts = new();
+    private Task _run = Task.CompletedTask;
+    private volatile bool _disposed;
+    /// <summary>O que está gravado em index.db: evita regravar o arquivo inteiro sem ter mudado nada.</summary>
+    private (VolumeIndex volume, long version, ulong journal, long usn)[] _saved = Array.Empty<(VolumeIndex, long, ulong, long)>();
     private readonly Dictionary<string, string> _volumeStatus = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _reconciling = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _rerun = new(StringComparer.OrdinalIgnoreCase);
-    private Timer? _autosave;
 
     public FileIndex Index { get; } = new();
     public bool IsElevated { get; } = CheckElevated();
     public event Action<string>? StatusChanged;
     public string Status { get; private set; } = "";
-    public bool IsBusy { get; private set; }
+    public bool IsBusy { get => _busy; private set => _busy = value; }
+    private volatile bool _busy;
 
     public IndexManager(AppSettings settings) => _settings = settings;
 
@@ -44,37 +50,88 @@ public sealed class IndexManager : IDisposable
         catch { return false; }
     }
 
-    public Task StartAsync() => Task.Run(() =>
+    public Task StartAsync()
+    {
+        var ct = _cts.Token;
+        return _run = Task.Run(() => Run(ct));
+    }
+
+    private void Run(CancellationToken ct)
     {
         IsBusy = true;
-        var cached = new List<VolumeIndex>();
         try
         {
-            var sw = Stopwatch.StartNew();
-            cached = IndexStore.Load(AppSettings.IndexPath);
-            Index.SetVolumes(cached);
-            if (cached.Count > 0) Report("*", $"Índice carregado do disco em {sw.ElapsedMilliseconds} ms");
+            var cached = new List<VolumeIndex>();
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                cached = IndexStore.Load(AppSettings.IndexPath);
+                _excluded = _settings.ExcludedFoldersEffective();
+                var drives = _settings.GetDrives().ToList();
+                cached.RemoveAll(v => !drives.Any(d => Same(d.RootDirectory.FullName, v.Root))); // unidades que não existem mais
+                Index.SetVolumes(cached);
+                if (cached.Count > 0) Report("*", $"Índice carregado do disco em {sw.ElapsedMilliseconds} ms");
+            }
+            catch (Exception ex)
+            {
+                cached.Clear();
+                Report("*", "Índice salvo inválido, reindexando: " + ex.Message);
+            }
+
+            _excluded = _settings.ExcludedFoldersEffective();
+            Parallel.ForEach(_settings.GetDrives().ToList(), new ParallelOptions { MaxDegreeOfParallelism = 16 }, d =>
+                IndexDrive(d, cached.FirstOrDefault(c => Same(c.Root, d.RootDirectory.FullName)), ct));
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            Report("*", "Índice salvo inválido, reindexando: " + ex.Message);
+            Report("*", "Falha ao indexar: " + ex.Message);
+            return;
         }
+        finally { IsBusy = false; }
 
-        _excluded = _settings.ExcludedFoldersEffective();
-        var drives = _settings.GetDrives().ToList();
-        // remove unidades que não existem mais
-        foreach (var v in Index.Volumes)
-            if (!drives.Any(d => Same(d.RootDirectory.FullName, v.Root))) Index.RemoveVolume(v.Root);
-
-        var tasks = drives.Select(d => Task.Run(() => IndexDrive(d, cached.FirstOrDefault(c => Same(c.Root, d.RootDirectory.FullName))))).ToArray();
-        Task.WaitAll(tasks);
-        IsBusy = false;
+        if (ct.IsCancellationRequested) return;
         Report("*", null);
         Save();
-        cached.Clear();
         TrimMemory();
-        _autosave = new Timer(_ => Save(), null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
-    });
+        // no máximo a cada 30 min: ao abrir, o que mudou depois da última gravação é recuperado de qualquer forma
+        AddMonitor(new Timer(_ => Save(), null, AutosaveInterval, AutosaveInterval), ct);
+    }
+
+    private static readonly TimeSpan AutosaveInterval = TimeSpan.FromMinutes(30);
+
+    /// <summary>Guarda para descartar depois; se a indexação foi cancelada nesse meio-tempo, descarta já.</summary>
+    private bool AddMonitor(IDisposable monitor, CancellationToken ct)
+    {
+        lock (_monitors)
+        {
+            if (!ct.IsCancellationRequested) { _monitors.Add(monitor); return true; }
+        }
+        monitor.Dispose();
+        return false;
+    }
+
+    /// <summary>Retira e descarta um monitor; falso se outra thread já o retirou.</summary>
+    private bool RemoveMonitor(IDisposable monitor)
+    {
+        lock (_monitors) if (!_monitors.Remove(monitor)) return false;
+        monitor.Dispose();
+        return true;
+    }
+
+    private void DisposeMonitors()
+    {
+        IDisposable[] all;
+        lock (_monitors) { all = _monitors.ToArray(); _monitors.Clear(); }
+        foreach (var m in all) m.Dispose();
+    }
+
+    /// <summary>Repassa o andamento na hora (o Progress do .NET adia, e um aviso atrasado ficava preso na tela).</summary>
+    private sealed class Progress<T> : IProgress<T>
+    {
+        private readonly Action<T> _action;
+        public Progress(Action<T> action) => _action = action;
+        public void Report(T value) => _action(value);
+    }
 
     /// <summary>Devolve ao Windows a memória temporária usada na indexação (listas, cópias de arrays).</summary>
     private static void TrimMemory()
@@ -85,7 +142,7 @@ public sealed class IndexManager : IDisposable
 
     private static bool Same(string a, string b) => string.Equals(a.TrimEnd('\\', '/'), b.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    private void IndexDrive(DriveInfo drive, VolumeIndex? cached)
+    private void IndexDrive(DriveInfo drive, VolumeIndex? cached, CancellationToken ct)
     {
         string root = drive.RootDirectory.FullName;
         string format = "";
@@ -95,21 +152,24 @@ public sealed class IndexManager : IDisposable
         {
             if (OperatingSystem.IsWindows() && IsElevated && format.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
             {
-                IndexNtfs(root, cached);
+                IndexNtfs(root, cached, ct);
                 return;
             }
         }
+        catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
             Report(root, $"{root} NTFS indisponível ({ex.Message}); usando varredura");
         }
-        IndexByScan(root, cached);
+        try { IndexByScan(root, cached, ct); }
+        catch (OperationCanceledException) { }
+        // uma unidade com problema não impede as outras
+        catch (Exception ex) { Report(root, $"Falha ao indexar {root}: {ex.Message}"); }
     }
 
     [SupportedOSPlatform("windows")]
-    private void IndexNtfs(string root, VolumeIndex? cached)
+    private void IndexNtfs(string root, VolumeIndex? cached, CancellationToken ct)
     {
-        var ct = _cts.Token;
         using var journal = NtfsJournal.Open(root);
         var info = journal.QueryOrCreate();
         VolumeIndex? vol = null;
@@ -141,24 +201,37 @@ public sealed class IndexManager : IDisposable
         var monitor = new UsnMonitor(Index, vol);
         monitor.Failed += (v, ex) =>
         {
+            if (!RemoveMonitor(monitor)) return;
             Report(v.Root, $"Monitor de {v.Root} parou: {ex.Message}. Reindexando…");
-            Task.Run(() => { try { IndexNtfs(v.Root, null); } catch (Exception e) { Report(v.Root, e.Message); } });
+            Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false); // unidade com defeito não vira laço
+                    IndexNtfs(v.Root, null, ct);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception e) { Report(v.Root, e.Message); }
+            });
         };
-        lock (_monitors) _monitors.Add(monitor);
+        if (!AddMonitor(monitor, ct)) return;
         monitor.Start();
 
         if (fill)
         {
             Report(root, $"Lendo tamanhos e datas de {root}…");
-            MetadataFiller.Fill(vol, ct, new Progress<(int done, int total)>(p => Report(root, $"Tamanhos e datas de {root}: {p.done * 100 / Math.Max(1, p.total)}%")));
+            try
+            {
+                MetadataFiller.Fill(vol, ct, new Progress<(int done, int total)>(p => Report(root, $"Tamanhos e datas de {root}: {p.done * 100 / Math.Max(1, p.total)}%")));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { /* nomes já estão indexados e monitorados; tenta de novo na próxima abertura */ }
             Index.NotifyChanged();
         }
         Report(root, null);
     }
 
-    private void IndexByScan(string root, VolumeIndex? cached)
+    private void IndexByScan(string root, VolumeIndex? cached, CancellationToken ct)
     {
-        var ct = _cts.Token;
         var sw = Stopwatch.StartNew();
         VolumeIndex vol;
 
@@ -166,8 +239,8 @@ public sealed class IndexManager : IDisposable
         {
             // índice salvo já está publicado e pesquisável: monitora desde já e só aplica as diferenças
             vol = cached;
-            StartWatcher(vol);
-            ReconcileVolume(vol);
+            StartWatcher(vol, ct);
+            ReconcileVolume(vol, ct);
         }
         else
         {
@@ -186,13 +259,13 @@ public sealed class IndexManager : IDisposable
                 published: v => Index.SetVolume(v));
             Index.SetVolume(vol); // reordena com tudo
             Report(root, $"{root}: {vol.LiveCount:N0} itens em {sw.Elapsed.TotalSeconds:0.0} s");
-            StartWatcher(vol);
+            StartWatcher(vol, ct);
         }
         Report(root, null);
     }
 
     /// <summary>Compara o volume com o disco e aplica só as diferenças (uma passada por vez por volume).</summary>
-    private void ReconcileVolume(VolumeIndex vol)
+    private void ReconcileVolume(VolumeIndex vol, CancellationToken ct)
     {
         string root = vol.Root;
         lock (_reconciling)
@@ -208,7 +281,7 @@ public sealed class IndexManager : IDisposable
             do
             {
                 Report(root, $"Verificando mudanças em {root}…");
-                n += DirectoryScanner.Reconcile(vol, _excluded, _cts.Token,
+                n += DirectoryScanner.Reconcile(vol, _excluded, ct,
                     new Progress<int>(d => Report(root, $"Verificando mudanças em {root}… {d:N0} pastas")));
                 lock (_reconciling) again = _rerun.Remove(root);
             } while (again);
@@ -219,7 +292,7 @@ public sealed class IndexManager : IDisposable
         catch (Exception ex) { Report(root, $"Falha ao verificar {root}: {ex.Message}"); }
         finally
         {
-            lock (_reconciling) _reconciling.Remove(root);
+            lock (_reconciling) { _reconciling.Remove(root); _rerun.Remove(root); }
             Report(root, null);
         }
     }
@@ -229,12 +302,11 @@ public sealed class IndexManager : IDisposable
     /// Linux: o inotify precisa de uma "watch" por pasta e estoura o limite em discos grandes,
     /// então o volume é conferido periodicamente (só as diferenças, em segundo plano).
     /// </summary>
-    private void StartWatcher(VolumeIndex vol)
+    private void StartWatcher(VolumeIndex vol, CancellationToken ct)
     {
         if (OperatingSystem.IsLinux())
         {
-            var timer = new Timer(_ => ReconcileVolume(vol), null, LinuxRecheck, LinuxRecheck);
-            lock (_monitors) _monitors.Add(timer);
+            AddMonitor(new Timer(_ => ReconcileVolume(vol, ct), null, LinuxRecheck, LinuxRecheck), ct);
             return;
         }
         try
@@ -242,18 +314,16 @@ public sealed class IndexManager : IDisposable
             var watcher = new ScanWatcher(Index, vol, _excluded);
             watcher.RescanRequired += v => Task.Run(async () =>
             {
-                lock (_monitors) { if (!_monitors.Remove(watcher)) return; }
-                watcher.Dispose();
+                if (!RemoveMonitor(watcher)) return;
                 // buffer do watcher estourou: confere o volume no lugar em vez de reindexar do zero
                 // (no máximo uma vez por minuto, para não entrar em laço com muita atividade em disco)
                 var wait = TimeSpan.FromMinutes(1) - (DateTime.UtcNow - _lastWatcherReset);
-                if (wait > TimeSpan.Zero) await Task.Delay(wait, _cts.Token).ConfigureAwait(false);
+                if (wait > TimeSpan.Zero) await Task.Delay(wait, ct).ConfigureAwait(false);
                 _lastWatcherReset = DateTime.UtcNow;
-                StartWatcher(v);
-                ReconcileVolume(v);
+                StartWatcher(v, ct);
+                ReconcileVolume(v, ct);
             });
-            lock (_monitors) _monitors.Add(watcher);
-            watcher.Start();
+            if (AddMonitor(watcher, ct)) watcher.Start();
         }
         catch (Exception ex)
         {
@@ -264,23 +334,53 @@ public sealed class IndexManager : IDisposable
     private static readonly TimeSpan LinuxRecheck = TimeSpan.FromMinutes(10);
     private DateTime _lastWatcherReset = DateTime.MinValue;
 
-    /// <summary>Descarta o índice e reindexa tudo.</summary>
-    public Task RebuildAsync()
+    /// <summary>Descarta o índice e reindexa tudo. Se houver uma indexação em andamento, ela é cancelada antes.</summary>
+    public async Task RebuildAsync()
     {
-        lock (_monitors)
+        await _rebuilding.WaitAsync().ConfigureAwait(false);
+        Task run;
+        try
         {
-            foreach (var m in _monitors) m.Dispose();
-            _monitors.Clear();
+            _cts.Cancel();
+            try { await _run.ConfigureAwait(false); } catch { }
+            await Task.Run(DisposeMonitors).ConfigureAwait(false);
+            if (_disposed) return;
+            lock (_volumeStatus) _volumeStatus.Clear();
+            _cts = new CancellationTokenSource();
+            lock (_saving)
+            {
+                try { File.Delete(AppSettings.IndexPath); } catch { }
+                _saved = Array.Empty<(VolumeIndex, long, ulong, long)>();
+            }
+            foreach (var v in Index.Volumes) Index.RemoveVolume(v.Root);
+            run = StartAsync();
         }
-        try { File.Delete(AppSettings.IndexPath); } catch { }
-        foreach (var v in Index.Volumes) Index.RemoveVolume(v.Root);
-        return StartAsync();
+        finally { _rebuilding.Release(); }
+        await run.ConfigureAwait(false);
     }
 
-    public void Save()
+    /// <summary>Grava o índice, se algo mudou desde a última gravação.</summary>
+    /// <param name="closing">Ao fechar, também vale gravar só para avançar a posição no USN Journal.</param>
+    public void Save(bool closing = false)
     {
-        try { IndexStore.Save(Index.Volumes, AppSettings.IndexPath); }
-        catch (Exception ex) { Report("*", "Falha ao salvar índice: " + ex.Message); }
+        lock (_saving)
+        {
+            try
+            {
+                var volumes = Index.Volumes;
+                if (volumes.Length == 0) return;
+                var state = volumes.Select(v => (v, v.ContentVersion, v.JournalId, closing ? v.NextUsn : 0)).ToArray();
+                bool same = state.Length == _saved.Length;
+                for (int i = 0; same && i < state.Length; i++)
+                    same = ReferenceEquals(state[i].v, _saved[i].volume) && state[i].ContentVersion == _saved[i].version
+                           && state[i].JournalId == _saved[i].journal && (!closing || state[i].Item4 == _saved[i].usn);
+                if (same) return;
+                var usns = volumes.Select(v => v.NextUsn).ToArray();
+                IndexStore.Save(volumes, AppSettings.IndexPath);
+                _saved = state.Select((x, i) => (x.v, x.ContentVersion, x.JournalId, usns[i])).ToArray();
+            }
+            catch (Exception ex) { Report("*", "Falha ao salvar índice: " + ex.Message); }
+        }
     }
 
     private void Report(string key, string? message)
@@ -295,14 +395,12 @@ public sealed class IndexManager : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _cts.Cancel();
-        _autosave?.Dispose();
-        lock (_monitors)
-        {
-            foreach (var m in _monitors) m.Dispose();
-            _monitors.Clear();
-        }
-        Save();
+        DisposeMonitors();
+        try { _run.Wait(3000); } catch { }
+        Save(closing: true);
         Index.Dispose();
     }
 }

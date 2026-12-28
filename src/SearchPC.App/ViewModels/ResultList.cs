@@ -84,6 +84,17 @@ public sealed class ResultItem : INotifyPropertyChanged
         });
     }
 
+    /// <summary>O nome e a pasta mostrados ainda são os do índice.</summary>
+    internal bool IsCurrent => _volume.Name(_slot) == Name && _volume.GetParentPath(_slot) == Folder;
+
+    /// <summary>Relê tamanho e data do índice.</summary>
+    internal void RefreshMetadata()
+    {
+        if (PropertyChanged == null) return; // linha fora da tela
+        Raise(nameof(SizeText));
+        Raise(nameof(ModifiedText));
+    }
+
     private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     public override bool Equals(object? obj) => obj is ResultItem r && ReferenceEquals(r._volume, _volume) && r._slot == _slot;
@@ -108,6 +119,19 @@ public sealed class ResultList : IList, IReadOnlyList<ResultItem>, INotifyCollec
         _result = result;
         _cache.Clear();
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+    }
+
+    /// <summary>
+    /// Se os itens são os mesmos na mesma ordem, só atualiza tamanho/data das linhas visíveis — sem refazer a lista,
+    /// que perderia seleção, foco e posição. Devolve falso se for preciso <see cref="Reset"/>.
+    /// </summary>
+    public bool TryUpdate(SearchResult result)
+    {
+        if (!_result.SameItems(result)) return false;
+        foreach (var item in _cache.Values) if (!item.IsCurrent) return false;
+        _result = result;
+        foreach (var item in _cache.Values) item.RefreshMetadata();
+        return true;
     }
 
     public ResultItem Get(int index)

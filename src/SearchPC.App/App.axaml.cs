@@ -54,6 +54,7 @@ public partial class App : Application
         Settings = AppSettings.Load();
         ThemeManager.Apply(Settings);
         Manager = new IndexManager(Settings);
+        FileIcons.Preload();
 
         // acompanha a troca de tema/cor de destaque do sistema
         if (PlatformSettings != null)
@@ -136,14 +137,27 @@ public partial class App : Application
         Settings.Save();
     }
 
+    /// <summary>Só a aparência (ex.: arrastando o controle de transparência): sem mexer nos atalhos e salvando ao parar.</summary>
+    public void ApplyAppearance()
+    {
+        ThemeManager.Apply(Settings);
+        _main?.ApplyBackdrop();
+        SaveSettingsSoon();
+    }
+
+    private void SaveSettingsSoon()
+    {
+        _saveTimer?.Stop();
+        _saveTimer?.Start();
+    }
+
     private static string SpotlightLayoutKey() => $"{Settings.Spotlight.Backdrop}";
 
     /// <summary>Registra a abertura de um item (recentes + aprendizado), salvando em segundo plano.</summary>
     public void RecordLaunch(string path)
     {
         Settings.RecordLaunch(path);
-        _saveTimer?.Stop();
-        _saveTimer?.Start();
+        SaveSettingsSoon();
     }
 
     // ------------------------------------------------------------------ janelas

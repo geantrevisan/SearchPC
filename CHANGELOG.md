@@ -8,6 +8,24 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.2.0 — 28/12/2026
+
+### Desempenho
+- **Pesquisa muito mais rápida**: em um teste com 1,5 milhão de itens, a maioria das buscas passou de 100–800 ms para menos de 100 ms, inclusive com acentos, curingas e "Pesquisar no caminho".
+- **Ordenar por tamanho, data, caminho ou tipo** leva décimos de segundo em vez de até 2 segundos com milhões de itens.
+- **Abertura mais rápida**: o programa inicia em menos da metade do tempo e o índice salvo carrega cerca de 7 vezes mais rápido. O download ficou maior por causa disso.
+- A pesquisa rápida responde bem mais rápido e avalia todos os resultados, não só os primeiros 60 mil.
+- O índice só é regravado no disco quando algo mudou, e gravar não trava mais as pesquisas.
+
+### Correções
+- No modo varredura (Windows sem administrador e macOS), as alterações podiam demorar indefinidamente para aparecer enquanto o disco estivesse em uso constante.
+- A lista não perde mais a seleção nem a posição quando o índice muda sem afetar os resultados.
+- Na pesquisa rápida, o item selecionado não volta mais para o primeiro sozinho.
+- Linux e macOS: a pesquisa rápida podia mostrar um erro ao carregar os ícones.
+- "Reindexar tudo" durante uma indexação cancela a anterior, em vez de rodar as duas ao mesmo tempo.
+- Itens recentes em unidades de rede fora do ar não travam mais a pesquisa rápida.
+- O controle de transparência responde sem engasgos.
+
 ## 1.1.3 — 15/12/2026
 
 ### Visual
