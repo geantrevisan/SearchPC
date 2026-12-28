@@ -77,7 +77,7 @@ No Windows (10 1809+ ou 11, 64 bits) o SearchPC **se atualiza sozinho**: uma vez
 - Ao fechar, o índice é salvo em `%LOCALAPPDATA%\SearchPC\index.db` (Linux: `~/.local/share/SearchPC`, macOS: `~/Library/Application Support/SearchPC`). No NTFS, na próxima
   abertura só as mudanças desde o último `NextUsn` são lidas do journal (abertura instantânea).
 
-Benchmark do núcleo (2 milhões de entradas, 2 núcleos de CPU): pesquisas de 60–130 ms.
+Benchmark do núcleo (1,5 milhão de entradas, 4 núcleos de CPU): a maioria das pesquisas leva menos de 100 ms.
 Num desktop com 8+ núcleos fica bem abaixo disso.
 
 ## Sintaxe de pesquisa (compatível com o Everything)

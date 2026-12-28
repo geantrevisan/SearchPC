@@ -139,14 +139,17 @@ public sealed class UsnMonitor : IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        _thread?.Join(2000);
-        _cts.Dispose();
+        // a própria thread chama Dispose quando falha; e _cts só é liberado se ela realmente terminou
+        if (_thread == null || (_thread != Thread.CurrentThread && _thread.Join(2000))) _cts.Dispose();
     }
 }
 
 public static class FileStat
 {
-    public readonly record struct Meta(long Size, long Modified, long Created, bool IsDirectory);
+    public readonly record struct Meta(long Size, long Modified, long Created, EntryFlags Flags)
+    {
+        public bool IsDirectory => (Flags & EntryFlags.Directory) != 0;
+    }
 
     public static Meta? Get(string path)
     {
@@ -159,7 +162,8 @@ public static class FileStat
                 if (!fi.Exists) return null;
             }
             bool dir = fi is DirectoryInfo;
-            return new Meta(dir ? -1 : ((FileInfo)fi).Length, SafeFt(fi.LastWriteTimeUtc), SafeFt(fi.CreationTimeUtc), dir);
+            return new Meta(dir ? -1 : ((FileInfo)fi).Length, SafeFt(fi.LastWriteTimeUtc), SafeFt(fi.CreationTimeUtc),
+                (dir ? EntryFlags.Directory : EntryFlags.None) | (UsnRecord.ToFlags((uint)fi.Attributes) & ~EntryFlags.Directory));
         }
         catch
         {

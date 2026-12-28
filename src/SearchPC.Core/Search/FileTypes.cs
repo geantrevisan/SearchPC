@@ -24,13 +24,38 @@ public static class FileTypes
     public static readonly string[] Executable = { "bat", "cmd", "exe", "msi", "msp", "scr", "lnk", "appref-ms", "ps1", "com" };
     public static readonly string[] SourceCode = { "c", "cpp", "cs", "csproj", "sln", "h", "hpp", "java", "js", "ts", "tsx", "jsx", "py", "rs", "go", "rb", "php", "kt", "swift", "sql", "sh", "ps1", "xaml", "vue", "css", "scss" };
 
-    private static readonly HashSet<string> AudioSet = new(Audio, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> VideoSet = new(Video, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> PictureSet = new(Picture, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> DocumentSet = new(Document.Except(SourceCode), StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> ArchiveSet = new(Archive, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> CodeSet = new(SourceCode, StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> AppSet = new(new[] { "exe", "lnk", "appref-ms", "msc", "cpl", "desktop", "appimage", "flatpakref" }, StringComparer.OrdinalIgnoreCase);
+    /// <summary>Extensão (compactada em 8 bytes) → categoria. Consultado para cada nome do disco: sem criar strings.</summary>
+    private static readonly Dictionary<ulong, FileCategory> ByExtension = BuildCategories();
+
+    private static Dictionary<ulong, FileCategory> BuildCategories()
+    {
+        var map = new Dictionary<ulong, FileCategory>();
+        void Add(IEnumerable<string> exts, FileCategory c)
+        {
+            foreach (var e in exts) if (Pack(e) is var key and not 0) map.TryAdd(key, c); // a primeira categoria vale
+        }
+        Add(new[] { "exe", "lnk", "msc", "cpl", "desktop", "appimage" }, FileCategory.Application);
+        Add(Picture, FileCategory.Image);
+        Add(Audio, FileCategory.Audio);
+        Add(Video, FileCategory.Video);
+        Add(Document.Except(SourceCode), FileCategory.Document);
+        Add(SourceCode, FileCategory.Code);
+        Add(Archive, FileCategory.Archive);
+        return map;
+    }
+
+    /// <summary>Até 8 letras ASCII, em minúsculas; 0 se não couber.</summary>
+    internal static ulong Pack(ReadOnlySpan<char> ext)
+    {
+        if (ext.Length is 0 or > 8) return 0;
+        ulong k = 0;
+        foreach (char c in ext)
+        {
+            if (c >= 128) return 0;
+            k = (k << 8) | (char.IsAsciiLetterUpper(c) ? (uint)(c | 0x20) : c);
+        }
+        return k;
+    }
 
     public static string[]? Macro(string name) => name.ToLowerInvariant() switch
     {
@@ -55,16 +80,10 @@ public static class FileTypes
     {
         // pacotes de aplicativo do macOS são pastas "Nome.app"
         if (isDirectory) return name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? FileCategory.Application : FileCategory.Folder;
-        string ext = ExtensionOf(name).ToString();
-        if (ext.Length == 0) return FileCategory.Other;
-        if (AppSet.Contains(ext)) return FileCategory.Application;
-        if (PictureSet.Contains(ext)) return FileCategory.Image;
-        if (AudioSet.Contains(ext)) return FileCategory.Audio;
-        if (VideoSet.Contains(ext)) return FileCategory.Video;
-        if (DocumentSet.Contains(ext)) return FileCategory.Document;
-        if (CodeSet.Contains(ext)) return FileCategory.Code;
-        if (ArchiveSet.Contains(ext)) return FileCategory.Archive;
-        return FileCategory.Other;
+        var ext = ExtensionOf(name);
+        if (ByExtension.TryGetValue(Pack(ext), out var category)) return category;
+        return ext.Equals("appref-ms", StringComparison.OrdinalIgnoreCase) || ext.Equals("flatpakref", StringComparison.OrdinalIgnoreCase)
+            ? FileCategory.Application : FileCategory.Other;
     }
 
     public static string CategoryLabel(FileCategory c) => c switch
