@@ -8,6 +8,12 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.2.1 — 29/12/2026
+
+### Atalhos
+- **Win + Espaço na pesquisa rápida**: no Windows, agora dá para usar atalhos que o sistema reserva para si, como Win + Espaço (troca de idioma do teclado) e Win + S. Em Ajustes, clique no botão do atalho e aperte a combinação.
+- Com outro programa aberto como administrador em primeiro plano, esses atalhos só funcionam se o SearchPC também estiver como administrador.
+
 ## 1.2.0 — 28/12/2026
 
 ### Desempenho
