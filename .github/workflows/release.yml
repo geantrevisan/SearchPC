@@ -11,6 +11,10 @@ on:
       version:
         description: "Versão (ex.: 1.0.0)"
         required: true
+      macos:
+        description: "Incluir macOS (desmarque se o GitHub estiver sem máquinas; rode de novo depois para completar)"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -96,6 +100,7 @@ jobs:
           path: dist/*
 
   macos:
+    if: github.event.inputs.macos != 'false'
     runs-on: macos-latest
     strategy:
       matrix:
@@ -126,6 +131,10 @@ jobs:
 
   release:
     needs: [windows, linux, macos]
+    # macOS pode ter sido dispensado, mas nunca ter falhado
+    if: >-
+      !cancelled() && needs.windows.result == 'success' && needs.linux.result == 'success'
+      && (needs.macos.result == 'success' || (needs.macos.result == 'skipped' && github.event.inputs.macos == 'false'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
