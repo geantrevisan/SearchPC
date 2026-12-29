@@ -357,7 +357,7 @@ public partial class SettingsPage : UserControl
         _recording = b;
         b.Content = "Pressione o atalho…";
         b.BindResource(Button.BorderBrushProperty, "Brush.Accent");
-        App.Current?.SuspendHotkeys(true);
+        App.Current?.SuspendHotkeys(true, SetRecorded);
         b.Focus();
     }
 
@@ -381,7 +381,12 @@ public partial class SettingsPage : UserControl
             mods.HasFlag(KeyModifiers.Meta) ? (OperatingSystem.IsMacOS() ? "Cmd" : "Win") : null,
             key.ToString(),
         }.Where(x => x != null));
+        SetRecorded(gesture);
+    }
 
+    private void SetRecorded(string gesture)
+    {
+        if (_recording == null) return;
         string which = (string)_recording.Tag!;
         if (which == "spotlight") Spot.Hotkey = gesture;
         else Settings.MainWindowHotkey = gesture;

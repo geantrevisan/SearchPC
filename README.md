@@ -111,7 +111,7 @@ Por padrão a pesquisa **ignora acentos** (`acao` encontra `ação`) — ative
 | `Ctrl+1…9` (no Spotlight) | Abrir o 1º…9º resultado |
 | `Ctrl+,` | Configurações |
 
-Os atalhos podem ser trocados em **Ajustes** (clique no botão e pressione a combinação).
+Os atalhos podem ser trocados em **Ajustes** (clique no botão e pressione a combinação). No Windows valem também os reservados pelo sistema, como `Win+Espaço`.
 Tudo fica salvo em `settings.json`, na mesma pasta do índice. No Mac, `Ctrl` vira `Cmd` e `Alt` vira `Option`.
 
 ## Compilar e executar

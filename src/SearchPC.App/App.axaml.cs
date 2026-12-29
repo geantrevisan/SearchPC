@@ -112,8 +112,10 @@ public partial class App : Application
     }
 
     /// <summary>Desliga os atalhos enquanto o usuário grava um novo.</summary>
-    public void SuspendHotkeys(bool suspend)
+    /// <param name="onSystemGesture">Recebe as combinações que o sistema não entregaria à janela (Win+Espaço…).</param>
+    public void SuspendHotkeys(bool suspend, Action<string>? onSystemGesture = null)
     {
+        _hotkeys?.Capture(suspend ? onSystemGesture : null);
         if (suspend) _hotkeys?.UnregisterAll();
         else RegisterHotkeys();
     }

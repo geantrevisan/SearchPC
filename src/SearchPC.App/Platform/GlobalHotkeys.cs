@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
 using Avalonia.Threading;
+using SearchPC.Core.Input;
 
 namespace SearchPC.App.Platform;
 
 /// <summary>
 /// Atalhos de teclado globais (funcionam com o SearchPC em segundo plano).
-/// Windows: RegisterHotKey · Linux: XGrabKey (X11/XWayland) · macOS: RegisterEventHotKey (Carbon).
+/// Windows: RegisterHotKey (ou gancho de teclado para os atalhos do sistema, como Win+Espaço) · Linux: XGrabKey (X11/XWayland) · macOS: RegisterEventHotKey (Carbon).
 /// No Wayland puro não existe atalho global para apps: o usuário cria um atalho do sistema
 /// que executa "searchpc --spotlight" (a instância aberta recebe o pedido).
 /// </summary>
@@ -29,6 +30,11 @@ public abstract class GlobalHotkeys : IDisposable
     /// <summary>Registra "Ctrl+Alt+F", "Alt+Space", "Win+Shift+S"… Retorna false se o atalho estiver ocupado.</summary>
     public abstract bool Register(string gesture, Action handler);
     public abstract void UnregisterAll();
+    /// <summary>
+    /// Enquanto um atalho é gravado, entrega as combinações que o sistema não deixa chegar à janela
+    /// (no Windows, as com a tecla Windows). null desliga.
+    /// </summary>
+    public virtual void Capture(Action<string>? onGesture) { }
     public virtual void Dispose() => UnregisterAll();
 
     [Flags]
@@ -76,6 +82,7 @@ internal sealed class NoHotkeys : GlobalHotkeys
 
 // ====================================================================== Windows
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class Win32Hotkeys : GlobalHotkeys
 {
     private const int WM_HOTKEY = 0x0312;
@@ -84,6 +91,7 @@ internal sealed class Win32Hotkeys : GlobalHotkeys
     private readonly IntPtr _hwnd;
     private readonly Dictionary<int, Action> _handlers = new();
     private int _nextId = 0x5EA0;
+    private KeyboardHook? _hook; // só existe enquanto algum atalho precisa dele
 
     public Win32Hotkeys()
     {
@@ -108,20 +116,66 @@ internal sealed class Win32Hotkeys : GlobalHotkeys
         uint m = MOD_NOREPEAT | (mods.HasFlag(Mods.Ctrl) ? MOD_CONTROL : 0) | (mods.HasFlag(Mods.Alt) ? MOD_ALT : 0)
                  | (mods.HasFlag(Mods.Shift) ? MOD_SHIFT : 0) | (mods.HasFlag(Mods.Meta) ? MOD_WIN : 0);
         int id = _nextId++;
-        if (!RegisterHotKey(_hwnd, id, m, vk)) return false;
-        _handlers[id] = handler;
+        // Win+Espaço é tratado pelo próprio Windows mesmo quando o registro é aceito
+        if (!(mods.HasFlag(Mods.Meta) && key == "Space") && RegisterHotKey(_hwnd, id, m, vk))
+        {
+            _handlers[id] = handler;
+            return true;
+        }
+        // atalhos com a tecla Windows costumam ser do sistema: intercepta antes dele.
+        // Nos demais, quem ocupa é outro programa, e tomar o atalho dele seria surpresa.
+        if (!mods.HasFlag(Mods.Meta) || !EnsureHook()) return false;
+        _hook!.Add((HotkeyModifiers)(int)mods, vk, () => Raise(() => { KeyboardHook.AllowForeground(); handler(); }));
         return true;
+    }
+
+    private bool EnsureHook()
+    {
+        try { _hook ??= new KeyboardHook(); }
+        catch (Exception ex) { Services.Log.Error("Gancho de teclado", ex); }
+        return _hook != null;
+    }
+
+    /// <summary>Remove o gancho se ninguém voltou a usá-lo (trocar um atalho cancela e registra tudo de novo).</summary>
+    private void ReleaseHookIfIdle() => Dispatcher.UIThread.Post(() =>
+    {
+        if (_hook is not { IsIdle: true } idle) return;
+        _hook = null;
+        idle.Dispose();
+    }, DispatcherPriority.Background);
+
+    public override void Capture(Action<string>? onGesture)
+    {
+        if (onGesture == null)
+        {
+            _hook?.Capture(null);
+            ReleaseHookIfIdle();
+        }
+        else if (EnsureHook())
+        {
+            _hook!.Capture((mods, vk) =>
+            {
+                if (KeyName(vk) is not { } key) return;
+                var parts = new[] { HotkeyModifiers.Ctrl, HotkeyModifiers.Alt, HotkeyModifiers.Shift, HotkeyModifiers.Win }.Where(x => mods.HasFlag(x));
+                string gesture = string.Join("+", parts.Select(x => x.ToString()).Append(key));
+                Raise(() => onGesture(gesture));
+            });
+        }
     }
 
     public override void UnregisterAll()
     {
         foreach (var id in _handlers.Keys) UnregisterHotKey(_hwnd, id);
         _handlers.Clear();
+        _hook?.Clear();
+        ReleaseHookIfIdle();
     }
 
     public override void Dispose()
     {
         UnregisterAll();
+        _hook?.Dispose();
+        _hook = null;
         if (_hwnd != IntPtr.Zero) DestroyWindow(_hwnd);
     }
 
@@ -130,6 +184,21 @@ internal sealed class Win32Hotkeys : GlobalHotkeys
         if (msg == WM_HOTKEY && _handlers.TryGetValue(wParam.ToInt32(), out var h)) { Raise(h); return IntPtr.Zero; }
         return DefWindowProc(hwnd, msg, wParam, lParam);
     }
+
+    private static readonly string[] NamedKeys =
+    {
+        "Space", "Enter", "Tab", "Back", "Insert", "Delete", "Home", "End", "PageUp", "PageDown", "Left", "Up", "Right", "Down",
+        "OemComma", "OemPeriod", "OemMinus", "OemPlus", "Oem1", "Oem2", "Oem3", "Oem4", "Oem5", "Oem6", "Oem7",
+    };
+
+    /// <summary>Inverso de <see cref="VirtualKey"/>.</summary>
+    private static string? KeyName(uint vk) => vk switch
+    {
+        >= 'A' and <= 'Z' => ((char)vk).ToString(),
+        >= '0' and <= '9' => "D" + (char)vk,
+        >= 0x70 and <= 0x87 => "F" + (vk - 0x6F),
+        _ => Array.Find(NamedKeys, k => VirtualKey(k) == vk),
+    };
 
     private static uint VirtualKey(string key)
     {
