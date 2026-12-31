@@ -8,6 +8,13 @@
   Formato: "## x.y.z — data", seguido de seções "### …" e itens "- …".
 -->
 
+## 1.2.2 — 31/12/2026
+
+### Correções
+- **Barra de título no Windows**: o botão de tela cheia, que aparecia em cima do botão de tema, foi removido.
+- A barra de título deixou de ficar preta: agora acompanha a cor e a transparência do resto da janela.
+- Os filtros que não cabem na largura da janela passam para a linha de baixo, em vez de ficarem cortados.
+
 ## 1.2.1 — 29/12/2026
 
 ### Atalhos

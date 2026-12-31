@@ -102,9 +102,7 @@
                             </Border>
 
                             <!-- filtros -->
-                            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,14,0,12">
-                                <StackPanel x:Name="FilterChips" Orientation="Horizontal" />
-                            </ScrollViewer>
+                            <WrapPanel x:Name="FilterChips" Grid.Row="1" LineSpacing="8" Margin="0,14,0,12" />
 
                             <!-- resultados -->
                             <Border Grid.Row="2" Classes="card" Padding="0,2,0,4">
