@@ -126,9 +126,11 @@ public partial class MainWindow : Window
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 44;
             // só os botões da janela: o nome e o ícone já estão na nossa barra (senão o título aparece duplicado)
-            Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this,
-                Avalonia.Controls.Chrome.TitleBarDecorations.MinimizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.MaximizeButton
-                | Avalonia.Controls.Chrome.TitleBarDecorations.CloseButton | Avalonia.Controls.Chrome.TitleBarDecorations.FullScreenButton);
+            var buttons = Avalonia.Controls.Chrome.TitleBarDecorations.MinimizeButton | Avalonia.Controls.Chrome.TitleBarDecorations.MaximizeButton
+                          | Avalonia.Controls.Chrome.TitleBarDecorations.CloseButton;
+            // no Windows o botão de tela cheia seria um quarto botão, em cima do botão de tema
+            if (OperatingSystem.IsMacOS()) buttons |= Avalonia.Controls.Chrome.TitleBarDecorations.FullScreenButton;
+            Avalonia.Controls.Chrome.WindowDrawnDecorations.SetTitleBarDecorations(this, buttons);
             if (OperatingSystem.IsWindows()) ThemeButton.Margin = new Thickness(0, 0, 3 * 46 + 16, 0); // 3 botões nativos de 46px + folga
             else TitleContent.Margin = new Thickness(80, 0, 0, 0); // depois dos "semáforos" do macOS
             TitleBar.PointerPressed += (_, e) =>

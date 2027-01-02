@@ -3,6 +3,24 @@
              x:Class="SearchPC.App.App"
              Name="SearchPC"
              RequestedThemeVariant="Default">
+    <!-- barra de título desenhada pelo Avalonia: o tema pinta um fundo opaco (preto/branco) atrás da nossa -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CaptionButtonBackground" Color="#14000000" />
+                    <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#0A000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="CaptionButtonBackground" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#0FFFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://SearchPC/Styles/Theme.axaml" />
